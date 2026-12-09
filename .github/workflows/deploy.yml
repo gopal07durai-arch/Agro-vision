@@ -40,6 +40,12 @@ jobs:
 
       - name: Deploy to gh-pages branch
         run: |
-          npx gh-pages -d dist \
-            --repo "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" \
-            --user "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+          cd dist
+          touch .nojekyll
+          git init
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b gh-pages
+          git add -A
+          git commit -m "Deploy AgroVision Web to GitHub Pages"
+          git push --force "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" gh-pages
