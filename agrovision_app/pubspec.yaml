@@ -49,6 +49,13 @@ dependencies:
   flutter_dotenv: ^5.2.1
   cupertino_icons: ^1.0.8
 
+  # Markdown rendering for chatbot responses
+  flutter_markdown: ^0.7.3
+
+  # URL Launcher for opening source links from Gemini grounding
+  url_launcher: ^6.3.0
+
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

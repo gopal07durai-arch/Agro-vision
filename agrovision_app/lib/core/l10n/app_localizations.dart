@@ -180,6 +180,19 @@ class AppLocalizations {
   String get continueAsGuest => tr('continue_as_guest');
   String get guestLimitNote => tr('guest_limit_note');
   String get orContinueWith => tr('or_continue_with');
+  String get continueWithGoogle => tr('continue_with_google');
+  String get continueWithFacebook => tr('continue_with_facebook');
+  String get continueWithApple => tr('continue_with_apple');
+  String get resetPassword => tr('reset_password');
+  String get resetPasswordTitle => tr('reset_password_title');
+  String get resetPasswordSubtitle => tr('reset_password_subtitle');
+  String get newPasswordLabel => tr('new_password_label');
+  String get confirmNewPasswordLabel => tr('confirm_new_password_label');
+  String get updatePasswordBtn => tr('update_password_btn');
+  String get passwordUpdatedSuccess => tr('password_updated_success');
+  String get resendVerification => tr('resend_verification');
+  String get verificationEmailResent => tr('verification_email_resent');
+  String get networkRetry => tr('network_retry');
 
   // Field validators
   String get nameRequired => tr('name_required');
@@ -1014,6 +1027,19 @@ class AppLocalizations {
       'profile_title': 'My Profile',
       'ai_assistant_login_required': 'Sign In Required',
       'login_to_access_assistant': 'Please sign in to access the AI Assistant.',
+      'continue_with_google': 'Continue with Google',
+      'continue_with_facebook': 'Continue with Facebook',
+      'continue_with_apple': 'Continue with Apple',
+      'reset_password': 'Reset Password',
+      'reset_password_title': 'Reset Your Password',
+      'reset_password_subtitle': 'Enter your new password below.',
+      'new_password_label': 'New Password',
+      'confirm_new_password_label': 'Confirm New Password',
+      'update_password_btn': 'Update Password',
+      'password_updated_success': 'Password updated successfully! Please sign in.',
+      'resend_verification': 'Resend Verification Link',
+      'verification_email_resent': 'Verification link resent to your email.',
+      'network_retry': 'Retry Connection',
 
     },
 
@@ -1449,6 +1475,19 @@ class AppLocalizations {
       'profile_title': 'என் சுயவிவரம்',
       'ai_assistant_login_required': 'உள்நுழைவு தேவை',
       'login_to_access_assistant': 'AI உதவியாளரை அணுக உள்நுழைக.',
+      'continue_with_google': 'Google மூலம் தொடரவும்',
+      'continue_with_facebook': 'Facebook மூலம் தொடரவும்',
+      'continue_with_apple': 'Apple மூலம் தொடரவும்',
+      'reset_password': 'கடவுச்சொல்லை மீட்டமைக்கவும்',
+      'reset_password_title': 'உங்கள் கடவுச்சொல்லை மீட்டமைக்கவும்',
+      'reset_password_subtitle': 'கீழே உங்கள் புதிய கடவுச்சொல்லை உள்ளிடவும்.',
+      'new_password_label': 'புதிய கடவுச்சொல்',
+      'confirm_new_password_label': 'புதிய கடவுச்சொல்லை உறுதிப்படுத்தவும்',
+      'update_password_btn': 'கடவுச்சொல்லைப் புதுப்பிக்கவும்',
+      'password_updated_success': 'கடவுச்சொல் வெற்றிகரமாக மாற்றப்பட்டது! உள்நுழையவும்.',
+      'resend_verification': 'சரிபார்ப்பு இணைப்பை மீண்டும் அனுப்பவும்',
+      'verification_email_resent': 'சரிபார்ப்பு இணைப்பு உங்கள் மின்னஞ்சலுக்கு மீண்டும் அனுப்பப்பட்டது.',
+      'network_retry': 'மீண்டும் முயற்சிக்கவும்',
 
     },
 
@@ -1882,6 +1921,19 @@ class AppLocalizations {
       'profile_title': 'मेरा प्रोफाइल',
       'ai_assistant_login_required': 'साइन इन आवश्यक',
       'login_to_access_assistant': 'AI सहायक तक पहुंचने के लिए साइन इन करें।',
+      'continue_with_google': 'Google के साथ जारी रखें',
+      'continue_with_facebook': 'Facebook के साथ जारी रखें',
+      'continue_with_apple': 'Apple के साथ जारी रखें',
+      'reset_password': 'पासवर्ड रीसेट करें',
+      'reset_password_title': 'अपना पासवर्ड रीसेट करें',
+      'reset_password_subtitle': 'नीचे अपना नया पासवर्ड दर्ज करें।',
+      'new_password_label': 'नया पासवर्ड',
+      'confirm_new_password_label': 'नए पासवर्ड की पुष्टि करें',
+      'update_password_btn': 'पासवर्ड अपडेट करें',
+      'password_updated_success': 'पासवर्ड सफलतापूर्वक अपडेट किया गया! कृपया साइन इन करें।',
+      'resend_verification': 'सत्यापन लिंक पुनः भेजें',
+      'verification_email_resent': 'सत्यापन लिंक आपके ईमेल पर पुनः भेज दिया गया है।',
+      'network_retry': 'पुनः प्रयास करें',
 
     },
 
@@ -2295,6 +2347,19 @@ class AppLocalizations {
       'profile_title': 'എന്റെ പ്രൊഫൈൽ',
       'ai_assistant_login_required': 'സൈൻ ഇൻ ആവശ്യമാണ്',
       'login_to_access_assistant': 'AI അസിസ്റ്റന്റ് ആക്സസ് ചെയ്യാൻ സൈൻ ഇൻ ചെയ്യുക.',
+      'continue_with_google': 'Google ഉപയോഗിച്ച് തുടരുക',
+      'continue_with_facebook': 'Facebook ഉപയോഗിച്ച് തുടരുക',
+      'continue_with_apple': 'Apple ഉപയോഗിച്ച് തുടരുക',
+      'reset_password': 'പാസ്‌വേഡ് റീസെറ്റ് ചെയ്യുക',
+      'reset_password_title': 'നിങ്ങളുടെ പാസ്‌വേഡ് റീസെറ്റ് ചെയ്യുക',
+      'reset_password_subtitle': 'താഴെ പുതിയ പാസ്‌വേഡ് നൽകുക.',
+      'new_password_label': 'പുതിയ പാസ്‌വേഡ്',
+      'confirm_new_password_label': 'പുതിയ പാസ്‌വേഡ് സ്ഥിരീകരിക്കുക',
+      'update_password_btn': 'പാസ്‌വേഡ് അപ്‌ഡേറ്റ് ചെയ്യുക',
+      'password_updated_success': 'പാസ്‌വേഡ് വിജയകരമായി അപ്‌ഡേറ്റുചെയ്‌തു! ദയവായി സൈൻ ഇൻ ചെയ്യുക.',
+      'resend_verification': 'സ്ഥിരീകരണ ലിങ്ക് വീണ്ടും അയക്കുക',
+      'verification_email_resent': 'സ്ഥിരീകരണ ലിങ്ക് നിങ്ങളുടെ ഇമെയിലിലേക്ക് വീണ്ടും അയച്ചു.',
+      'network_retry': 'വീണ്ടും ശ്രമിക്കുക',
 
     },
 

@@ -647,6 +647,26 @@ class _AssistantHomeScreenState extends State<AssistantHomeScreen> {
                   child: Text(l10n.createAccount),
                 ),
               ).animate().fadeIn(delay: 600.ms),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: TextButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const ChatScreen()),
+                  ),
+                  icon: const Icon(Icons.chat_bubble_outline_rounded, size: 20),
+                  label: const Text('Continue as Guest (No Account)'),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    foregroundColor: AppTheme.emeraldGreen,
+                    textStyle: const TextStyle(
+                      fontFamily: 'Poppins',
+                      fontWeight: FontWeight.w600,
+                      fontSize: 15,
+                    ),
+                  ),
+                ),
+              ).animate().fadeIn(delay: 700.ms),
             ],
           ),
         ),

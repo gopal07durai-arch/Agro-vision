@@ -4,9 +4,12 @@ export const en: TranslationDictionary = {
   // Common & Header
   app_title: 'AgroVision',
   app_subtitle: 'Smart Crop Disease Detection Platform',
+  app_name: 'AgroVision AI',
   online: 'Online',
   offline: 'Offline',
   back: 'Back',
+  next: 'Next',
+  continue_btn: 'Continue',
   history: 'History',
   dark_mode: 'Dark Mode',
   light_mode: 'Light Mode',
@@ -15,9 +18,23 @@ export const en: TranslationDictionary = {
   retry: 'Retry',
   cancel: 'Cancel',
   save: 'Save',
+  edit: 'Edit',
+  delete: 'Delete',
+  confirm: 'Confirm',
+  copy: 'Copy',
+  copied: 'Copied!',
+  share: 'Share',
+  shared: 'Link copied to clipboard!',
+  submit: 'Submit',
   loading: 'Loading...',
   error: 'Error',
   success: 'Success',
+  please_wait: 'Please wait...',
+  view_details: 'View Details',
+  date: 'Date',
+  timing_label: 'Timing',
+  leaf_sample_analysis: 'Leaf Sample Analysis',
+  high_resolution: 'High Resolution',
 
   // Splash
   splash_title: 'AgroVision',
@@ -58,12 +75,12 @@ export const en: TranslationDictionary = {
   // Validation Error
   validation_error_title: 'Invalid Image',
   unsupported_crop: 'Unsupported Crop',
-  unsupported_crop_desc: 'This crop is not currently supported. Please upload an image of a supported crop leaf.',
+  unsupported_crop_desc: 'This crop is not currently supported. Supported crops are: Sugarcane, Turmeric, Groundnut, Blackgram, Sunflower, Wheat, Paddy, Eggplant, Cotton, Tomato.',
   err_quality_title: 'Image Quality Too Low',
   low_confidence_title: 'Uncertain Identification',
   low_crop_conf_desc: 'Unable to identify the crop confidently. Please upload a clearer leaf image.',
   low_disease_conf_desc: 'Unable to identify the disease confidently. Please upload a clearer leaf image.',
-  not_leaf_desc: 'Invalid image. Please upload a clear crop leaf image.',
+  not_leaf_desc: 'No crop leaf detected in the photo. Please upload a clear crop leaf image.',
   blurry_desc: 'The photo is too blurry for diagnosis. Please hold your camera steady and take a sharp photo.',
   dark_desc: 'The image is too dark to analyze. Please take a photo under bright, natural light.',
   multiple_desc: 'Multiple leaves detected. Please focus closely on a single infected leaf.',
@@ -97,6 +114,8 @@ export const en: TranslationDictionary = {
   confidence_score: 'Confidence Score',
   severity_level: 'Severity Level',
   treatment_recommendations: 'Treatment Recommendations',
+  fertilizer_recommendation: 'Fertilizer Recommendation',
+  recommended_fertilizer: 'Recommended Fertilizer',
   options_count: 'options',
   disease_overview: 'Disease Overview',
   symptoms: 'Symptoms',
@@ -126,7 +145,7 @@ export const en: TranslationDictionary = {
   severity_low: 'Low Severity',
   severity_none: 'Healthy Crop',
 
-  // Crops
+  // 10 Supported Crops
   crop_Tomato: 'Tomato',
   crop_Paddy: 'Paddy / Rice',
   crop_Wheat: 'Wheat',
@@ -138,7 +157,7 @@ export const en: TranslationDictionary = {
   crop_Eggplant: 'Eggplant / Brinjal',
   crop_Turmeric: 'Turmeric',
 
-  // Diseases
+  // All 57 Crop Diseases
   disease_Healthy: 'Healthy',
   disease_EarlyBlight: 'Early Blight',
   disease_LateBlight: 'Late Blight',
@@ -165,6 +184,7 @@ export const en: TranslationDictionary = {
   disease_RedRust: 'Red Rust',
   disease_LateLeafSpot: 'Late Leaf Spot',
   disease_LeafSpot: 'Leaf Spot',
+  disease_NutritionDeficiency: 'Nutrition Deficiency',
   disease_Rust: 'Rust',
   disease_AlternariaLeafSpot: 'Alternaria Leaf Spot',
   disease_DownyMildew: 'Downy Mildew',
@@ -194,11 +214,18 @@ export const en: TranslationDictionary = {
   chat_ask_placeholder: 'Ask a question about your crop...',
   chat_send: 'Send',
   chat_thinking: 'Thinking...',
-  chat_disclaimer: '',
+  chat_disclaimer: 'AI suggestions provide agricultural guidance. Always consult local agricultural extension officers for critical treatments.',
   chat_suggested_title: 'Suggested Questions:',
   chat_q1: 'How often should I apply this treatment?',
   chat_q2: 'What organic home remedies work best?',
   chat_q3: 'How can I prevent this disease next season?',
+  chat_new: 'New Chat',
+  chat_clear: 'Clear Chat',
+  chat_empty: 'No messages yet',
+  chat_offline_mode: 'AI Assistant is in offline mode.',
+  chat_offline_advice: 'For crop disease guidance, please consult your local agricultural extension officer.',
+  chat_regenerate: 'Regenerate',
+  chat_copy: 'Copy Response',
 
   // History
   history_title: 'Scan History',
@@ -211,6 +238,54 @@ export const en: TranslationDictionary = {
   history_scan_now: 'Scan a Leaf Now',
   history_showing_last: 'Showing last scans from this session',
   history_failed_load: 'Unable to load history. Please check your connection.',
+  history_delete_scan: 'Delete Scan',
+  history_delete_confirm_title: 'Delete Scan Record?',
+  history_delete_confirm_desc: 'Are you sure you want to delete this scan record? This action cannot be undone.',
+
+  // Settings
+  settings_title: 'Settings',
+  settings_language: 'Language',
+  settings_theme: 'Theme',
+  settings_notifications: 'Notifications',
+  settings_account: 'Account',
+  settings_privacy: 'Privacy Policy',
+
+  // Authentication
+  auth_signin: 'Sign In',
+  auth_signup: 'Sign Up',
+  auth_email: 'Email Address',
+  auth_password: 'Password',
+  auth_confirm_password: 'Confirm Password',
+  auth_forgot_password: 'Forgot Password?',
+  auth_reset_password: 'Reset Password',
+  auth_create_account: 'Create Account',
+  auth_already_have_account: 'Already have an account?',
+  auth_dont_have_account: "Don't have an account?",
+  auth_invalid_email: 'Please enter a valid email address.',
+  auth_invalid_password: 'Password must be at least 6 characters.',
+  auth_password_mismatch: 'Passwords do not match.',
+  auth_account_created: 'Account created successfully!',
+  auth_unable_to_create: 'Unable to create account. Please try again.',
+  auth_login_failed: 'Login failed. Please check your credentials.',
+  auth_logout: 'Logout',
+
+  // Centralized Error Codes
+  errors_PREDICTION_FAILED: 'Failed to process crop leaf prediction. Please try again.',
+  errors_NETWORK_ERROR: 'Network error. Please check your internet connection.',
+  errors_AUTH_FAILED: 'Authentication failed. Please verify your credentials.',
+  errors_CHAT_FAILED: 'Chat service error. Please try again.',
+  errors_INVALID_IMAGE: 'Invalid image. Please upload a clear photo of a crop leaf.',
+  errors_UNSUPPORTED_CROP: 'This crop is not currently supported. Supported crops are: Sugarcane, Turmeric, Groundnut, Blackgram, Sunflower, Wheat, Paddy, Eggplant, Cotton, Tomato.',
+  errors_LOW_CONFIDENCE: 'Low confidence diagnosis. Please provide a clearer, well-lit photo of the affected leaf.',
+  errors_SERVER_ERROR: 'Server encountered an error while analyzing the image.',
+  errors_TIMEOUT: 'Server request timed out. Please try again.',
+  errors_DATABASE_ERROR: 'Database error while saving or loading information.',
+  errors_BACKEND_STARTING: 'AI models are currently initializing. Please try again in a few moments.',
+  errors_MODEL_UNAVAILABLE: 'Diagnostic AI model is currently unavailable.',
+  errors_LOW_IMAGE_QUALITY: 'Image quality is too low for reliable diagnosis. Please take a clearer photo.',
+  errors_NOT_LEAF: 'No crop leaf detected in the photo. Please upload a clear image of a crop leaf.',
+  errors_LOW_CROP_CONFIDENCE: 'Could not identify the crop with sufficient certainty. Please upload a clearer leaf photo.',
+  errors_LOW_DISEASE_CONFIDENCE: 'Could not identify the disease with sufficient certainty. Please upload a sharper leaf photo.',
 
   // Quality & Prediction Errors
   err_dark: 'The image is too dark. Please take a photo in bright natural light.',
@@ -222,15 +297,28 @@ export const en: TranslationDictionary = {
   err_timeout: 'Request timed out. The server may be busy. Please try again.',
   err_unexpected: 'An unexpected error occurred. Please try again.',
   err_low_confidence: 'Unable to identify the crop or disease with sufficient confidence. Please upload a clearer, well-lit leaf image.',
-  err_unsupported_crop: 'Unsupported crop. This crop type is not currently supported by the system.',
+  err_unsupported_crop: 'Unsupported crop. Supported crops: Sugarcane, Turmeric, Groundnut, Blackgram, Sunflower, Wheat, Paddy, Eggplant, Cotton, Tomato.',
   err_timeout_title: 'Server Timeout',
   err_backend_title: 'Connection Error',
   err_model_unavailable_title: 'Service Unavailable',
 
+  // Processing States
+  state_uploading: 'Uploading leaf image...',
+  state_validating: 'Validating leaf quality...',
+  state_analyzing: 'Analyzing leaf characteristics...',
+  state_identifying_crop: 'Identifying crop species...',
+  state_identifying_disease: 'Identifying disease and pathology...',
+  state_generating_rec: 'Generating fertilizer recommendations...',
+  state_preparing_treatment: 'Preparing agronomic treatment plan...',
+  state_loading_history: 'Loading scan history...',
+  state_sending_message: 'Sending message...',
+  state_thinking: 'AI Assistant is thinking...',
+  state_processing: 'Processing request...',
+
   // PDF
   pdf_report_title: 'AgroVision — Crop Disease & Treatment Report',
   pdf_generated_on: 'Generated on',
-  pdf_disclaimer: '',
+  pdf_disclaimer: 'This diagnostic report is generated by AgroVision AI. Verify chemical dosages with certified agronomists before field application.',
 
   // Master UI/UX Enhancement Keys
   hero_badge: 'AI Agricultural Intelligence',
@@ -262,6 +350,7 @@ export const en: TranslationDictionary = {
   // Navigation & Modal Keys
   nav_home: 'Home',
   nav_scan: 'Scan Leaf',
+  nav_chat: 'AI Chatbot',
   nav_history: 'History',
   nav_about: 'About',
   about_agrovision: 'About AgroVision AI',
@@ -279,7 +368,7 @@ export const en: TranslationDictionary = {
   about_crops_title: 'Supported Crop Varieties (10 Species)',
   about_features_title: 'Key Platform Capabilities',
   about_feat_quality: 'Real-time leaf quality verification',
-  about_feat_lang: '5 Local languages supported',
+  about_feat_lang: '4 Languages supported (EN, TA, HI, ML)',
   about_feat_pdf: 'One-click PDF diagnostic reports',
   about_feat_chat: 'AI Farmer Assistant Chatbot',
   disease_status_healthy: 'Healthy Crop',
@@ -288,7 +377,11 @@ export const en: TranslationDictionary = {
   farmer_action_guide_subtitle: 'Field recovery recommendations & preventive protocol',
   camera_position_leaf: 'Position leaf clearly',
   fertilizer_section_subtitle: 'Targeted fertilizer dosages and application timing',
+
+  // Accessibility
+  a11y_toggle_menu: 'Toggle navigation menu',
+  a11y_change_language: 'Change Language',
+  a11y_rate_stars: 'Rate {stars} stars',
+  a11y_refresh_history: 'Refresh scan history',
+  a11y_close_modal: 'Close dialog',
 };
-
-
-

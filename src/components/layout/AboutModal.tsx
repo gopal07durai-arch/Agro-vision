@@ -46,7 +46,7 @@ export function AboutModal({ isOpen, onClose }: AboutModalProps) {
                 AgroVision AI
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Smart Crop Disease Detection Platform
+                {t('app_subtitle')}
               </p>
             </div>
           </div>

@@ -96,10 +96,7 @@ export function ImageUploader({ onImageSelected, disabled }: ImageUploaderProps)
 
           {/* Main Heading */}
           <h1 className="text-3xl sm:text-5xl md:text-6xl font-black font-display text-slate-900 dark:text-white mb-4 tracking-tight leading-[1.15]">
-            Identify Crop Diseases <br className="hidden sm:inline" />
-            <span className="bg-gradient-to-r from-emerald-600 to-green-600 bg-clip-text text-transparent">
-              Instantly
-            </span>
+            {t('hero_main_heading')}
           </h1>
 
           {/* Subtitle */}
@@ -180,7 +177,7 @@ export function ImageUploader({ onImageSelected, disabled }: ImageUploaderProps)
 
                 {/* Supported Formats Pill */}
                 <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-100/80 dark:bg-slate-800/80 border border-slate-200/60 dark:border-slate-700/60 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                  <span>JPG • JPEG • PNG • WEBP (Max 10MB)</span>
+                  <span>JPG • JPEG • PNG • WEBP ({t('max_size')})</span>
                 </div>
               </div>
             </div>
@@ -191,7 +188,7 @@ export function ImageUploader({ onImageSelected, disabled }: ImageUploaderProps)
             <div className="relative aspect-video sm:aspect-[16/10] bg-slate-950 overflow-hidden">
               <img
                 src={preview}
-                alt="Selected leaf preview"
+                alt={t('preview_leaf_ready')}
                 className="w-full h-full object-contain"
               />
 

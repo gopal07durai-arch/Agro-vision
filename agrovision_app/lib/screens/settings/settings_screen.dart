@@ -6,6 +6,7 @@ import '../../core/l10n/app_localizations.dart';
 import '../../services/api_service.dart';
 import '../../services/auth_service.dart';
 import '../auth/sign_in_screen.dart';
+import '../auth/widgets/auth_diagnostic_dialog.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -29,14 +30,100 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     final isOnline = await ApiService().checkHealth();
     if (mounted) {
+      final currentUrl = context.read<AppProvider>().apiBaseUrl;
       setState(() {
         _testingConnection = false;
         _testSuccess = isOnline;
         _testResult = isOnline
-            ? l10n.connectionSuccess
-            : l10n.connectionFailure;
+            ? '${l10n.connectionSuccess} ($currentUrl)'
+            : '${l10n.connectionFailure}\nCannot reach $currentUrl';
       });
     }
+  }
+
+  void _showServerConfigDialog(BuildContext context, AppProvider appProvider) {
+    final controller = TextEditingController(text: appProvider.apiBaseUrl);
+    final isDark = appProvider.darkMode;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+        title: const Text(
+          'Backend Server URL',
+          style: TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.bold),
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Enter the backend server address (e.g., your PC LAN IP on Wi-Fi or Cloud URL):',
+                style: TextStyle(fontSize: 13),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: controller,
+                decoration: InputDecoration(
+                  labelText: 'Base URL',
+                  hintText: 'http://10.14.51.46:8000',
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Quick Presets:',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  ActionChip(
+                    label: const Text('Wi-Fi / Hotspot (10.14.51.46)'),
+                    onPressed: () {
+                      controller.text = 'http://10.14.51.46:8000';
+                    },
+                  ),
+                  ActionChip(
+                    label: const Text('Emulator (10.0.2.2)'),
+                    onPressed: () {
+                      controller.text = 'http://10.0.2.2:8000';
+                    },
+                  ),
+                  ActionChip(
+                    label: const Text('Localhost (8000)'),
+                    onPressed: () {
+                      controller.text = 'http://localhost:8000';
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.emeraldGreen),
+            onPressed: () async {
+              final newUrl = controller.text.trim();
+              if (newUrl.isNotEmpty) {
+                await appProvider.setApiBaseUrl(newUrl);
+                if (ctx.mounted) Navigator.pop(ctx);
+                _testConnection();
+              }
+            },
+            child: const Text('Save & Test', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -97,7 +184,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Text(
-                            'AgroVision AI Cloud',
+                            'AgroVision AI Backend',
                             style: TextStyle(
                               fontFamily: 'Poppins',
                               fontWeight: FontWeight.w700,
@@ -105,30 +192,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ),
                           ),
                           const SizedBox(height: 2),
-                          Row(
-                            children: [
-                              Container(
-                                width: 8,
-                                height: 8,
-                                decoration: const BoxDecoration(
-                                  color: AppTheme.emeraldGreen,
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                'Secure HTTPS · Cloud & On-Device AI',
-                                style: TextStyle(
-                                  fontFamily: 'Poppins',
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w500,
-                                  color: isDark ? Colors.white70 : const Color(0xFF64748B),
-                                ),
-                              ),
-                            ],
+                          Text(
+                            appProvider.apiBaseUrl,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontFamily: 'Poppins',
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: isDark ? Colors.white70 : const Color(0xFF64748B),
+                            ),
                           ),
                         ],
                       ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.edit_rounded, size: 20),
+                      tooltip: 'Change Server URL',
+                      onPressed: () => _showServerConfigDialog(context, appProvider),
                     ),
                   ],
                 ),
@@ -148,6 +229,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     backgroundColor: AppTheme.emeraldGreen,
                     foregroundColor: Colors.white,
                     minimumSize: const Size.fromHeight(42),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () => AuthDiagnosticDialog.show(context),
+                  icon: const Icon(Icons.troubleshoot_rounded, size: 16),
+                  label: const Text('Diagnose Supabase & Cloud Auth'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: isDark ? Colors.white70 : const Color(0xFF475569),
+                    minimumSize: const Size.fromHeight(40),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),

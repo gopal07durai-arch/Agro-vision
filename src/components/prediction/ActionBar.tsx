@@ -38,7 +38,7 @@ export function ActionBar({ onChat, onReset, onDownload, onRate }: ActionBarProp
                 onMouseEnter={() => setHovered(star)}
                 onMouseLeave={() => setHovered(0)}
                 className="p-1 transition-transform hover:scale-125 active:scale-95"
-                aria-label={`Rate ${star} stars`}
+                aria-label={t('a11y_rate_stars', { stars: star })}
               >
                 <Star
                   size={16}

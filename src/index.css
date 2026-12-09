@@ -11,7 +11,7 @@
   }
 
   html {
-    font-family: 'Inter', 'Outfit', system-ui, -apple-system, sans-serif;
+    font-family: 'Inter', 'Outfit', 'Noto Sans', 'Latha', 'Vijaya', 'Gautami', 'Vani', 'Tunga', 'Kartika', 'Shonar Bangla', 'Vrinda', 'Raavi', 'Shruti', 'Kalinga', 'Mangal', 'Urdu Typesetting', 'Noto Nastaliq Urdu', system-ui, -apple-system, sans-serif;
     scroll-behavior: smooth;
   }
 
@@ -23,13 +23,36 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
+  /* Right-to-Left (RTL) Layout for Urdu, Kashmiri, Sindhi */
+  html[dir="rtl"] {
+    direction: rtl;
+    text-align: right;
+  }
+
+  html[dir="rtl"] body {
+    direction: rtl;
+  }
+
+  html[dir="rtl"] input,
+  html[dir="rtl"] textarea {
+    text-align: right;
+  }
+
+  /* Preserve LTR for code, numbers, and formulas even in RTL */
+  html[dir="rtl"] .ltr-preserve,
+  html[dir="rtl"] code,
+  html[dir="rtl"] pre {
+    direction: ltr;
+    text-align: left;
+  }
+
   h1,
   h2,
   h3,
   h4,
   h5,
   h6 {
-    font-family: 'Outfit', 'Inter', system-ui, sans-serif;
+    font-family: 'Outfit', 'Inter', 'Noto Sans', system-ui, sans-serif;
   }
 }
 

@@ -162,10 +162,10 @@
       "size": 224,
       "norm": "0_1",
       "classes": [
+        "Healthy",
         "Leaf Rust",
         "Loose Smut",
-        "Crown Root Rot",
-        "Healthy"
+        "Crown Root Rot"
       ]
     }
   }

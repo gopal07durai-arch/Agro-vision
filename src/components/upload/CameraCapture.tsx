@@ -182,7 +182,7 @@ export function CameraCapture({ onCapture, onClose }: CameraCaptureProps) {
         {preview && (
           <img
             src={preview}
-            alt="Captured leaf"
+            alt={t('preview_captured_photo')}
             className="w-full h-full object-cover"
           />
         )}

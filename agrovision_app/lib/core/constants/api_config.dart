@@ -15,7 +15,7 @@ class ApiConfig {
   ///
   /// To point to your own deployed FastAPI instance, set PROD_API_BASE_URL
   /// in .env or update this constant.
-  static const String defaultProductionBaseUrl = 'https://agrovision-ai.onrender.com';
+  static const String defaultProductionBaseUrl = 'https://agrovision-ai-backend.onrender.com';
 
   /// Fallback URL for development mode (Android emulator default).
   static const String defaultDevelopmentBaseUrl = 'http://10.0.2.2:8000';
@@ -43,14 +43,21 @@ class ApiConfig {
     return defaultProductionBaseUrl;
   }
 
-  /// Development base URL (for debug mode only).
+  /// Development base URL (for debug/dev mode).
   static String get developmentBaseUrl {
-    final envUrl = dotenv.env['DEV_API_BASE_URL'];
+    final envUrl = dotenv.env['API_BASE_URL'] ?? dotenv.env['DEV_API_BASE_URL'];
     if (envUrl != null && envUrl.trim().isNotEmpty) {
       return envUrl.trim().replaceAll(RegExp(r'/+$'), '');
     }
     return defaultDevelopmentBaseUrl;
   }
+
+  /// Direct Gemini API Key & Model for resilience fallback
+  static String get geminiApiKey =>
+      dotenv.env['GEMINI_API_KEY'] ?? const String.fromEnvironment('GEMINI_API_KEY');
+  static String get geminiModel =>
+      dotenv.env['GEMINI_MODEL'] ?? 'gemini-flash-lite-latest';
+
 
   /// Current environment: 'production' in release mode, or explicit APP_ENV in .env.
   static String get environment {

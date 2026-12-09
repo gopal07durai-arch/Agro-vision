@@ -24,7 +24,20 @@ class ApiService {
 
   List<String> get _candidateUrls {
     final configured = ApiConfig.baseUrl;
-    final list = <String>[configured];
+    final list = <String>[];
+    if (configured.isNotEmpty) {
+      list.add(configured);
+    }
+    final devUrl = ApiConfig.developmentBaseUrl;
+    if (devUrl.isNotEmpty && !list.contains(devUrl)) {
+      list.add(devUrl);
+    }
+    if (!list.contains('http://10.190.74.46:8000')) {
+      list.add('http://10.190.74.46:8000');
+    }
+    if (!list.contains('http://10.14.51.46:8000')) {
+      list.add('http://10.14.51.46:8000');
+    }
 
     if (!ApiConfig.isProduction) {
       if (kIsWeb) {
@@ -38,7 +51,13 @@ class ApiService {
         if (!list.contains('http://10.0.2.2:8000')) {
           list.add('http://10.0.2.2:8000');
         }
+        if (!list.contains('http://localhost:8000')) {
+          list.add('http://localhost:8000');
+        }
       }
+    }
+    if (!list.contains(ApiConfig.productionBaseUrl)) {
+      list.add(ApiConfig.productionBaseUrl);
     }
     return list;
   }

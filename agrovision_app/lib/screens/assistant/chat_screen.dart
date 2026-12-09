@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/providers/app_provider.dart';
 import '../../core/l10n/app_localizations.dart';
@@ -77,7 +79,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
 
   // ── Send message ───────────────────────────────────────────────────────────
 
-  Future<void> _sendMessage(String text) async {
+  Future<void> _sendMessage(String text, {bool isRetry = false}) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty || _isLoading) return;
 
@@ -87,12 +89,14 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
       _isLoading = true;
     });
 
-    final userMsg = ChatMessage.user(trimmed);
-    setState(() => _conversation.messages.add(userMsg));
-    // Persist locally and to Supabase asynchronously without blocking chat
-    _supabaseService.saveConversation(_conversation).catchError((_) {});
-    _supabaseService.saveMessage(_conversation.id, userMsg).catchError((_) {});
-    _scrollToBottom();
+    if (!isRetry) {
+      final userMsg = ChatMessage.user(trimmed);
+      setState(() => _conversation.messages.add(userMsg));
+      // Persist locally and to Supabase asynchronously without blocking chat
+      _supabaseService.saveConversation(_conversation).catchError((_) {});
+      _supabaseService.saveMessage(_conversation.id, userMsg).catchError((_) {});
+      _scrollToBottom();
+    }
 
     final langCode = context.read<AppProvider>().languageCode;
     final result = await _chatService.sendMessage(
@@ -105,7 +109,21 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
 
     ChatMessage assistantMsg;
     if (result['success'] == true) {
-      assistantMsg = ChatMessage.assistant(result['answer'] as String? ?? '');
+      final rawSrcs = result['sources'];
+      final List<Map<String, String>> sources = (rawSrcs is List)
+          ? rawSrcs
+              .whereType<Map>()
+              .map((s) => {
+                    'title': s['title']?.toString() ?? '',
+                    'url': s['url']?.toString() ?? '',
+                  })
+              .where((s) => s['url']!.isNotEmpty)
+              .toList()
+          : [];
+      assistantMsg = ChatMessage.assistant(
+        result['answer'] as String? ?? '',
+        sources: sources,
+      );
     } else {
       assistantMsg = ChatMessage.error(result['message'] as String? ?? 'An error occurred. Please try again.');
     }
@@ -142,7 +160,21 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     if (_conversation.messages.isNotEmpty && _conversation.messages.last.isError) {
       setState(() => _conversation.messages.removeLast());
     }
-    await _sendMessage(lastUser.content);
+    await _sendMessage(lastUser.content, isRetry: true);
+  }
+
+  // ── Regenerate last assistant response ──────────────────────────────────────
+
+  Future<void> _regenerateResponse() async {
+    if (_conversation.messages.isEmpty || _isLoading) return;
+    final userMsgs = _conversation.messages.where((m) => m.isUser).toList();
+    if (userMsgs.isEmpty) return;
+    final lastUser = userMsgs.last;
+    // Remove trailing assistant message if present
+    if (_conversation.messages.isNotEmpty && !_conversation.messages.last.isUser) {
+      setState(() => _conversation.messages.removeLast());
+    }
+    await _sendMessage(lastUser.content, isRetry: true);
   }
 
   // ── New conversation ───────────────────────────────────────────────────────
@@ -316,7 +348,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                 style: const TextStyle(fontFamily: 'Poppins', fontSize: 12),
                 children: [
                   TextSpan(
-                    text: l10n.scanContextLabel + ' ',
+                    text: '${l10n.scanContextLabel} ',
                     style: const TextStyle(fontWeight: FontWeight.w600, color: AppTheme.emeraldGreen),
                   ),
                   TextSpan(
@@ -347,8 +379,8 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
             width: 80,
             height: 80,
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [AppTheme.emeraldGreen, const Color(0xFF059669)],
+              gradient: const LinearGradient(
+                colors: [AppTheme.emeraldGreen, Color(0xFF059669)],
               ),
               borderRadius: BorderRadius.circular(24),
               boxShadow: [
@@ -427,7 +459,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
               height: 28,
               margin: const EdgeInsets.only(right: 8, bottom: 4),
               decoration: BoxDecoration(
-                gradient: LinearGradient(colors: [AppTheme.emeraldGreen, const Color(0xFF059669)]),
+                gradient: const LinearGradient(colors: [AppTheme.emeraldGreen, Color(0xFF059669)]),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: const Icon(Icons.agriculture_rounded, size: 16, color: Colors.white),
@@ -477,13 +509,13 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (msg.isError)
-                      Row(
+                      const Row(
                         children: [
-                          const Icon(Icons.error_outline_rounded, size: 14, color: Color(0xFFEF4444)),
-                          const SizedBox(width: 4),
+                          Icon(Icons.error_outline_rounded, size: 14, color: Color(0xFFEF4444)),
+                          SizedBox(width: 4),
                           Text(
                             'Error',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontFamily: 'Poppins',
                               fontSize: 10,
                               fontWeight: FontWeight.w700,
@@ -493,19 +525,140 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                         ],
                       ),
                     if (msg.isError) const SizedBox(height: 4),
-                    Text(
-                      msg.content,
-                      style: TextStyle(
-                        fontFamily: 'Poppins',
-                        fontSize: 14,
-                        height: 1.5,
-                        color: isUser
-                            ? Colors.white
-                            : msg.isError
-                                ? const Color(0xFF991B1B)
-                                : (isDark ? Colors.white.withOpacity(0.87) : const Color(0xFF1F2937)),
+                    // Markdown body for assistant messages, plain text for user
+                    if (isUser)
+                      Text(
+                        msg.content,
+                        style: const TextStyle(
+                          fontFamily: 'Poppins',
+                          fontSize: 14,
+                          height: 1.5,
+                          color: Colors.white,
+                        ),
+                      )
+                    else if (msg.isError)
+                      Text(
+                        msg.content,
+                        style: const TextStyle(
+                          fontFamily: 'Poppins',
+                          fontSize: 14,
+                          height: 1.5,
+                          color: Color(0xFF991B1B),
+                        ),
+                      )
+                    else
+                      MarkdownBody(
+                        data: msg.content,
+                        styleSheet: MarkdownStyleSheet(
+                          p: TextStyle(
+                            fontFamily: 'Poppins',
+                            fontSize: 14,
+                            height: 1.5,
+                            color: isDark ? Colors.white.withOpacity(0.87) : const Color(0xFF1F2937),
+                          ),
+                          strong: TextStyle(
+                            fontFamily: 'Poppins',
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: isDark ? Colors.white : const Color(0xFF111827),
+                          ),
+                          em: TextStyle(
+                            fontFamily: 'Poppins',
+                            fontSize: 14,
+                            fontStyle: FontStyle.italic,
+                            color: isDark ? Colors.white70 : const Color(0xFF374151),
+                          ),
+                          listBullet: TextStyle(
+                            fontFamily: 'Poppins',
+                            fontSize: 14,
+                            color: isDark ? Colors.white70 : const Color(0xFF374151),
+                          ),
+                          code: TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 12,
+                            backgroundColor: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
+                            color: isDark ? const Color(0xFF86EFAC) : const Color(0xFF065F46),
+                          ),
+                          h1: TextStyle(
+                            fontFamily: 'Poppins',
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          ),
+                          h2: TextStyle(
+                            fontFamily: 'Poppins',
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: isDark ? Colors.white : const Color(0xFF1E293B),
+                          ),
+                          h3: TextStyle(
+                            fontFamily: 'Poppins',
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: isDark ? Colors.white70 : const Color(0xFF374151),
+                          ),
+                        ),
+                        onTapLink: (text, href, title) {
+                          if (href != null) {
+                            launchUrl(Uri.parse(href), mode: LaunchMode.externalApplication);
+                          }
+                        },
                       ),
-                    ),
+                    // Sources from Gemini grounding
+                    if (msg.hasSources && !isUser) ...[
+                      const SizedBox(height: 8),
+                      Divider(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0), height: 1),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          const Icon(Icons.travel_explore_rounded, size: 12, color: AppTheme.emeraldGreen),
+                          const SizedBox(width: 4),
+                          Text(
+                            'Sources',
+                            style: TextStyle(
+                              fontFamily: 'Poppins',
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: isDark ? Colors.white54 : Colors.black45,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      ...msg.sources.map((src) {
+                        final title = src['title']?.isNotEmpty == true ? src['title']! : src['url'] ?? 'Source';
+                        final url = src['url'] ?? '';
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 3),
+                          child: GestureDetector(
+                            onTap: () {
+                              if (url.isNotEmpty) {
+                                launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+                              }
+                            },
+                            child: Row(
+                              children: [
+                                const Icon(Icons.link_rounded, size: 11, color: AppTheme.emeraldGreen),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontFamily: 'Poppins',
+                                      fontSize: 11,
+                                      color: AppTheme.emeraldGreen,
+                                      decoration: TextDecoration.underline,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }),
+                    ],
                     const SizedBox(height: 4),
                     Row(
                       mainAxisSize: MainAxisSize.min,
@@ -520,6 +673,47 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                                 : (isDark ? Colors.white38 : Colors.black38),
                           ),
                         ),
+                        if (!isUser && !msg.isError) ...[
+                          const SizedBox(width: 8),
+                          GestureDetector(
+                            onTap: () {
+                              Clipboard.setData(ClipboardData(text: msg.content));
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(l10n.messageCopied, style: const TextStyle(fontFamily: 'Poppins')),
+                                  duration: const Duration(seconds: 2),
+                                ),
+                              );
+                            },
+                            child: Icon(
+                              Icons.copy_rounded,
+                              size: 13,
+                              color: isDark ? Colors.white54 : Colors.black45,
+                            ),
+                          ),
+                          if (isLast && !_isLoading) ...[
+                            const SizedBox(width: 8),
+                            GestureDetector(
+                              onTap: _regenerateResponse,
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.refresh_rounded, size: 13, color: AppTheme.emeraldGreen),
+                                  SizedBox(width: 2),
+                                  Text(
+                                    'Regenerate',
+                                    style: TextStyle(
+                                      fontFamily: 'Poppins',
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppTheme.emeraldGreen,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ],
                         if (msg.isError) ...[
                           const SizedBox(width: 8),
                           GestureDetector(
@@ -565,7 +759,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
             height: 28,
             margin: const EdgeInsets.only(right: 8, bottom: 4),
             decoration: BoxDecoration(
-              gradient: LinearGradient(colors: [AppTheme.emeraldGreen, const Color(0xFF059669)]),
+              gradient: const LinearGradient(colors: [AppTheme.emeraldGreen, Color(0xFF059669)]),
               borderRadius: BorderRadius.circular(8),
             ),
             child: const Icon(Icons.agriculture_rounded, size: 16, color: Colors.white),

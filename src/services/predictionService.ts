@@ -135,6 +135,65 @@ export async function predictDisease(imageDataUrl: string): Promise<PredictionRe
       );
     }
 
+    // If PREDICT_ENDPOINT is not localhost:8000, attempt localhost:8000 fallback
+    if (!PREDICT_ENDPOINT.includes('localhost:8000') && !PREDICT_ENDPOINT.includes('127.0.0.1:8000')) {
+      try {
+        console.warn('[PredictionService] Primary endpoint failed, attempting localhost fallback: http://localhost:8000/api/v1/predict');
+        const fallbackRes = await fetch('http://localhost:8000/api/v1/predict', {
+          method: 'POST',
+          body: form,
+          signal: AbortSignal.timeout(TIMEOUT_MS),
+        });
+        if (fallbackRes.ok) {
+          const fbData = await fallbackRes.json();
+          if (fbData.success !== false) {
+            const parsedCrop = typeof fbData.crop === 'object' && fbData.crop !== null
+              ? String((fbData.crop as any).name ?? '')
+              : String(fbData.crop ?? '');
+            const crop_conf = typeof fbData.crop === 'object' && fbData.crop !== null
+              ? Number((fbData.crop as any).confidence ?? 0) * 100
+              : Number(fbData.crop_confidence ?? 0);
+            const parsedDis = typeof fbData.disease === 'object' && fbData.disease !== null
+              ? String((fbData.disease as any).name ?? '')
+              : String(fbData.disease ?? '');
+            const dis_conf = typeof fbData.disease === 'object' && fbData.disease !== null
+              ? Number((fbData.disease as any).confidence ?? 0) * 100
+              : Number(fbData.disease_confidence ?? 0);
+
+            let fName: string | undefined;
+            let fDos: string | undefined;
+            let fApp: string | undefined;
+            let fFrq: string | undefined;
+            if (fbData.fertilizer && typeof fbData.fertilizer === 'object') {
+              const f = fbData.fertilizer as Record<string, string>;
+              fName = f.name; fDos = f.dosage; fApp = f.application; fFrq = f.frequency;
+            } else {
+              fName = typeof fbData.fertilizer === 'string' ? fbData.fertilizer : undefined;
+              fDos = typeof fbData.dosage === 'string' ? fbData.dosage : undefined;
+              fApp = typeof fbData.application === 'string' ? fbData.application : undefined;
+              fFrq = typeof fbData.frequency === 'string' ? fbData.frequency : undefined;
+            }
+
+            return {
+              crop: parsedCrop,
+              crop_confidence: crop_conf,
+              disease: parsedDis,
+              disease_confidence: dis_conf,
+              severity: (fbData.severity as PredictionResult['severity']) ?? 'Medium',
+              prediction_time_ms: typeof fbData.prediction_time_ms === 'number' ? fbData.prediction_time_ms : 0,
+              fertilizer: fName,
+              dosage: fDos,
+              application: fApp,
+              frequency: fFrq,
+              mock: false,
+            };
+          }
+        }
+      } catch {
+        // Fallback also failed, proceed to throw standard error
+      }
+    }
+
     throw new PredictionError(
       'Cannot connect to the detection backend. Please ensure the backend server is running on ' + API_BASE_URL,
       0,
@@ -149,8 +208,22 @@ export async function checkBackendHealth(): Promise<boolean> {
     const res = await fetch(HEALTH_ENDPOINT, {
       signal: AbortSignal.timeout(3000),
     });
-    return res.ok;
+    if (res.ok) return true;
   } catch {
-    return false;
+    // try fallback
   }
+
+  // Fallback check if primary endpoint is not localhost
+  if (!HEALTH_ENDPOINT.includes('localhost:8000') && !HEALTH_ENDPOINT.includes('127.0.0.1:8000')) {
+    try {
+      const res = await fetch('http://localhost:8000/api/v1/health', {
+        signal: AbortSignal.timeout(2000),
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  }
+
+  return false;
 }

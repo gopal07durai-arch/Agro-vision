@@ -22,8 +22,9 @@ Future<void> main() async {
         url: supabaseUrl,
         publishableKey: supabaseAnonKey,
       );
+      debugPrint('[Main] Supabase initialized successfully.');
     } catch (e) {
-      debugPrint('[Main] Supabase initialization skipped: $e');
+      debugPrint('[Main] Supabase initialization error: $e');
     }
   }
 

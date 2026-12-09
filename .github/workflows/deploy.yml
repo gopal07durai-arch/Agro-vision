@@ -1,0 +1,45 @@
+name: Deploy AgroVision Web to GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Validate i18n translations
+        run: python3 scripts/validate_i18n.py
+
+      - name: Typecheck TypeScript
+        run: npm run typecheck
+
+      - name: Build production bundle
+        env:
+          VITE_FASTAPI_URL: https://agrovision-ai-backend.onrender.com
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          VITE_GEMINI_API_KEY: ${{ secrets.VITE_GEMINI_API_KEY }}
+        run: npm run build
+
+      - name: Deploy to gh-pages branch
+        run: |
+          npx gh-pages -d dist \
+            --repo "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" \
+            --user "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"

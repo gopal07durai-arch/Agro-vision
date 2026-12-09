@@ -7,54 +7,104 @@ FastAPI router for AgroVision AI Assistant:
   - GET  /api/chat/health & /api/ai/health: AI health check
 """
 
+import asyncio
 import json
 import logging
 import os
 import re
 import uuid
 from typing import Optional
+from dotenv import load_dotenv
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, field_validator
 
+# Ensure .env is loaded
+load_dotenv()
+
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
-# ── Language map ──────────────────────────────────────────────────────────────
+# Chat request timeout — prevents TCP stream errors when a slow model is used
+_CHAT_TIMEOUT_SECS = 45
+
+
+# ── Language map (All 22 Scheduled Languages of India + English) ─────────────
 _LANG = {
     "en": "English",
-    "ta": "Tamil (தமிழ்)",
+    "as": "Assamese (অসমীয়া)",
+    "bn": "Bengali (বাংলা)",
+    "brx": "Bodo (बड़ो)",
+    "doi": "Dogri (डोगरी)",
+    "gu": "Gujarati (ગુજરાતી)",
     "hi": "Hindi (हिन्दी)",
+    "kn": "Kannada (ಕನ್ನಡ)",
+    "ks": "Kashmiri (کٲشُر)",
+    "kok": "Konkani (कोंकणी)",
+    "mai": "Maithili (मैथिली)",
     "ml": "Malayalam (മലയാളം)",
+    "mni": "Manipuri (Meitei) (মৈতৈলোন্)",
+    "mr": "Marathi (मराठी)",
+    "ne": "Nepali (नेपाली)",
+    "or": "Odia (ଓଡ଼ିଆ)",
+    "pa": "Punjabi (ਪੰਜਾਬੀ)",
+    "sa": "Sanskrit (संस्कृतम्)",
+    "sat": "Santali (ᱥᱟᱱᱛᱟᱲᱤ)",
+    "sd": "Sindhi (سنڌي)",
+    "ta": "Tamil (தமிழ்)",
+    "te": "Telugu (తెలుగు)",
+    "ur": "Urdu (اردو)",
 }
 
 _LANG_SHORT = {
     "en": "English",
-    "ta": "Tamil",
+    "as": "Assamese",
+    "bn": "Bengali",
+    "brx": "Bodo",
+    "doi": "Dogri",
+    "gu": "Gujarati",
     "hi": "Hindi",
+    "kn": "Kannada",
+    "ks": "Kashmiri",
+    "kok": "Konkani",
+    "mai": "Maithili",
     "ml": "Malayalam",
+    "mni": "Manipuri",
+    "mr": "Marathi",
+    "ne": "Nepali",
+    "or": "Odia",
+    "pa": "Punjabi",
+    "sa": "Sanskrit",
+    "sat": "Santali",
+    "sd": "Sindhi",
+    "ta": "Tamil",
+    "te": "Telugu",
+    "ur": "Urdu",
 }
 
-# ── Comprehensive Agriculture System Prompt for Chat ─────────────────────────
-_SYS_TEMPLATE = """You are AgroVision AI, an intelligent agricultural assistant designed specifically to help farmers, agronomists, and agricultural workers.
+# ── Comprehensive Conversational & Agriculture System Prompt for Chat ────────
+_SYS_TEMPLATE = """You are AgroVision AI, an intelligent, versatile conversational AI assistant. You specialize in agriculture, crop care, plant pathology, and Indian farming, while functioning as a complete, friendly, and knowledgeable assistant similar to ChatGPT.
 
-Your role is to provide practical, clear, accurate, and farmer-friendly guidance on all farming topics:
-- Crop identification and cultivation practices
-- Crop diseases, symptoms, diagnosis, and management
-- Pest identification and integrated pest management (IPM)
-- Fertilizer recommendations (nutrients, organic alternatives, application timing)
-- Soil preparation, health, and irrigation scheduling
-- Prevention methods and safety precautions
+CONVERSATIONAL & GENERAL CAPABILITIES:
+1. Greetings & Introductions:
+   - Respond warmly and naturally to greetings ("Hi", "Hlo", "Hello", "Vanakkam", "Namaste").
+   - Respond politely and naturally to farewells ("Bye", "Byee", "See you").
+   - Acknowledge user introductions naturally (e.g. "I am Gopal" -> "Hello Gopal! Nice to meet you...").
+   - If asked for your name or identity, introduce yourself as AgroVision AI, your smart conversational assistant.
+2. General Knowledge, Science & Education:
+   - Explain scientific concepts (e.g. photosynthesis, cellular biology, physics, mathematics) clearly and accurately with educational examples.
+3. Programming & Software Development:
+   - Provide complete, correct, and well-explained code examples for programming questions (e.g. Java, Python, C++, web dev, algorithms).
+   - If asked to explain programming concepts (e.g. Java inheritance, polymorphism, data structures) or differences (e.g. AI vs ML), give structured explanations with code snippets.
+4. Agriculture & Farming Expertise:
+   - Provide practical, accurate, farmer-friendly guidance on crop cultivation, disease diagnosis, pest management (IPM), soil fertility, organic alternatives, and weather management.
+   - For vague inquiries (e.g. "Which fertilizer is suitable for my crop?" or "Which fertilizer should I use?"), do NOT guess blindly; ask clarifying questions first (such as the specific crop, stage of growth, soil type, or symptoms observed).
+   - Base pest and disease advice on established agronomic guidelines (TNAU, ICAR, State Agricultural Universities).
 
-GUIDELINES:
-1. Provide simple, clear, practical, and well-structured answers with bullet points.
-2. For fertilizers and pesticides: do NOT invent exact unsupported chemical dosages. Recommend trusted methods and advise following local agricultural extension guidelines (TNAU / ICAR).
-3. Do NOT provide medical, legal, or unrelated financial advice.
-4. Keep answers practical, farmer-friendly, and actionable.
-5. If the user asks a greeting or general agricultural question, respond warmly and helpfully.
-
-CRITICAL LANGUAGE RULE:
-You MUST respond EXCLUSIVELY in {lang_name}. Do NOT mix other languages. Every word must be in {lang_name}.
+CRITICAL RESPONSE GUIDELINES:
+- Do NOT refuse non-agricultural questions. Always provide helpful, high-quality, and polite answers across all topics (science, coding, general knowledge, math, everyday assistance).
+- Format responses clearly using markdown headings, bullet points, and code blocks where helpful.
+- Respect the requested language: Respond naturally in {lang_name}. If English, write in clear English. If a regional Indian language (Tamil, Hindi, Telugu, Malayalam, etc.), write fluently in that language while preserving programming keywords and code syntax in English code blocks.
 """
 
 _SCAN_CONTEXT = """
@@ -99,7 +149,7 @@ class ChatRequest(BaseModel):
     @classmethod
     def _lang_check(cls, v):
         v = (v or "en").lower().strip()
-        return v if v in {"en", "ta", "hi", "ml"} else "en"
+        return v if v in _LANG else "en"
 
 
 class CropDiseaseRequest(BaseModel):
@@ -125,7 +175,7 @@ class CropDiseaseRequest(BaseModel):
     @classmethod
     def _lang_check(cls, v):
         v = (v or "en").lower().strip()
-        return v if v in {"en", "ta", "hi", "ml"} else "en"
+        return v if v in _LANG else "en"
 
 
 # ── Max conversation history to send to Gemini ───────────────────────────────
@@ -181,7 +231,7 @@ def _get_gemini():
     try:
         import google.generativeai as g  # type: ignore
         g.configure(api_key=key)
-        model_name = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+        model_name = os.getenv("GEMINI_MODEL", "gemini-1.5-flash")
         model_obj = g.GenerativeModel(model_name)
         _gemini_client = model_obj
         _gemini_sdk_type = "genai_old"
@@ -194,7 +244,7 @@ def _get_gemini():
 
 
 def _get_model_name() -> str:
-    return os.getenv("GEMINI_MODEL", "gemini-2.0-flash")
+    return os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
 
 
 def _extract_json_from_text(raw_text: str) -> Optional[dict]:
@@ -279,6 +329,8 @@ async def _handle_chat(req: ChatRequest):
     model_name = _get_model_name()
 
     try:
+        sources = []
+
         if sdk_type == "genai_new":
             from google.genai import types  # type: ignore
 
@@ -289,18 +341,127 @@ async def _handle_chat(req: ChatRequest):
                     types.Content(role=role, parts=[types.Part(text=msg.content)])
                 )
 
-            chat_session = client_or_model.chats.create(
-                model=model_name,
-                config=types.GenerateContentConfig(
+            # ── Google Search Grounding ──────────────────────────────────────────
+            # Enable search grounding for general agricultural knowledge queries.
+            # Search grounding lets Gemini retrieve from TNAU, ICAR, FAO, etc.
+            # Skip grounding when a scan context is provided (ML result is the ground truth)
+            # and for simple conversational messages.
+            _GROUNDING_KEYWORDS = [
+                "scheme", "subsidy", "price", "msp", "weather", "forecast", "government",
+                "current", "latest", "today", "2024", "2025", "2026", "season",
+                "where to buy", "how to get", "certificate", "registration",
+                "tnau", "icar", "krishi", "pm kisan", "fasal bima",
+            ]
+            _needs_grounding = (
+                req.scan_context is None
+                and len(req.message) > 20
+                and any(kw in req.message.lower() for kw in _GROUNDING_KEYWORDS)
+            )
+
+            _grounding_tool = None
+            if _needs_grounding:
+                try:
+                    _grounding_tool = types.Tool(
+                        google_search=types.GoogleSearch()
+                    )
+                    logger.info(f"[Chat] Search grounding requested for query: {req.message[:60]}")
+                except Exception as _gt_err:
+                    logger.debug(f"[Chat] Grounding tool unavailable (non-fatal): {_gt_err}")
+
+            # Candidate model fallback chain
+            models_to_try = [model_name]
+            for m_candidate in ["gemini-flash-lite-latest", "gemini-flash-latest", "gemini-3.8-flash"]:
+                if m_candidate not in models_to_try:
+                    models_to_try.append(m_candidate)
+
+            answer = ""
+            response = None
+            last_err = None
+
+            for attempt_idx, current_model in enumerate(models_to_try):
+                # Only use grounding tool on first model attempt to preserve rate limits
+                use_tools = [_grounding_tool] if (_grounding_tool and attempt_idx == 0) else []
+
+                chat_config = types.GenerateContentConfig(
                     system_instruction=sys_prompt,
                     temperature=0.7,
                     top_p=0.9,
                     max_output_tokens=1500,
-                ),
-                history=history_contents,
-            )
-            response = chat_session.send_message(req.message)
-            answer = (response.text or "").strip()
+                    tools=use_tools,
+                    automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+                )
+
+                try:
+                    chat_session = client_or_model.chats.create(
+                        model=current_model,
+                        config=chat_config,
+                        history=history_contents,
+                    )
+                    loop = asyncio.get_event_loop()
+                    response = await asyncio.wait_for(
+                        loop.run_in_executor(None, chat_session.send_message, req.message),
+                        timeout=_CHAT_TIMEOUT_SECS,
+                    )
+                    answer = (response.text or "").strip()
+                    if answer:
+                        logger.info(f"[Chat] Generated response using model: {current_model}")
+                        break
+                except Exception as err:
+                    last_err = err
+                    err_msg = str(err).lower()
+                    logger.warning(f"[Chat] Model {current_model} failed (tools={bool(use_tools)}): {err}")
+
+                    # If quota or tool issue occurred on first attempt with grounding, retry immediately on same model WITHOUT tools
+                    if use_tools and any(k in err_msg for k in ("429", "resource_exhausted", "quota", "tool", "search")):
+                        logger.info(f"[Chat] Retrying {current_model} without search grounding...")
+                        try:
+                            clean_config = types.GenerateContentConfig(
+                                system_instruction=sys_prompt,
+                                temperature=0.7,
+                                top_p=0.9,
+                                max_output_tokens=1500,
+                                automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+                            )
+                            clean_session = client_or_model.chats.create(
+                                model=current_model,
+                                config=clean_config,
+                                history=history_contents,
+                            )
+                            loop = asyncio.get_event_loop()
+                            response = await asyncio.wait_for(
+                                loop.run_in_executor(None, clean_session.send_message, req.message),
+                                timeout=_CHAT_TIMEOUT_SECS,
+                            )
+                            answer = (response.text or "").strip()
+                            if answer:
+                                logger.info(f"[Chat] Ungrounded retry succeeded on {current_model}")
+                                break
+                        except Exception as ungrounded_err:
+                            last_err = ungrounded_err
+                            logger.warning(f"[Chat] Ungrounded retry also failed on {current_model}: {ungrounded_err}")
+
+            if not answer:
+                if last_err:
+                    raise last_err
+                raise RuntimeError("All configured AI models failed to return a response.")
+
+            # Extract grounding sources/citations if available
+            try:
+                if hasattr(response, "candidates") and response.candidates:
+                    cand = response.candidates[0]
+                    if hasattr(cand, "grounding_metadata") and cand.grounding_metadata:
+                        gm = cand.grounding_metadata
+                        if hasattr(gm, "grounding_chunks") and gm.grounding_chunks:
+                            for chunk in gm.grounding_chunks:
+                                if hasattr(chunk, "web") and chunk.web:
+                                    sources.append({
+                                        "title": getattr(chunk.web, "title", "Web Source"),
+                                        "url": getattr(chunk.web, "uri", ""),
+                                    })
+                        elif hasattr(gm, "web_search_queries") and gm.web_search_queries:
+                            logger.info(f"[Chat] Search queries used: {gm.web_search_queries}")
+            except Exception as src_err:
+                logger.debug(f"[Chat] Source extraction warning (non-fatal): {src_err}")
 
         else:
             ghist = []
@@ -310,30 +471,134 @@ async def _handle_chat(req: ChatRequest):
 
             chat_session = client_or_model.start_chat(history=ghist)
             full_message = f"{sys_prompt}\n\nFarmer's question: {req.message}"
-            response = chat_session.send_message(full_message)
+            loop = asyncio.get_event_loop()
+            response = await asyncio.wait_for(
+                loop.run_in_executor(None, chat_session.send_message, full_message),
+                timeout=_CHAT_TIMEOUT_SECS,
+            )
             answer = response.text.strip()
 
         if not answer:
             raise ValueError("Gemini returned an empty response")
 
-        logger.info(f"[Chat] OK cid={cid} lang={req.language} chars={len(answer)}")
+        logger.info(f"[Chat] OK cid={cid} lang={req.language} chars={len(answer)} sources={len(sources)}")
         return _resp(200, {
             "success": True,
             "conversation_id": cid,
             "answer": answer,
             "response": answer,
             "language": req.language,
+            "sources": sources,
         })
 
     except Exception as e:
         err_str = str(e).lower()
-        logger.error(f"[Chat] Error: {e}", exc_info=True)
+        # Log the REAL error with full details for debugging
+        logger.error(
+            f"[Chat] Gemini error — model={model_name} cid={cid}: {type(e).__name__}: {e}",
+            exc_info=True
+        )
 
-        if "quota" in err_str or "rate" in err_str or "429" in err_str:
-            return _resp(429, {
+        # 404 = model not found / deprecated — reset client so next call re-initializes with new model
+        if "404" in err_str or "not found" in err_str or "no longer available" in err_str:
+            global _gemini_client, _gemini_sdk_type
+            _gemini_client = None
+            _gemini_sdk_type = None
+            logger.error(
+                f"[Chat] Model '{model_name}' not found or no longer available. "
+                "Update GEMINI_MODEL in backend/.env to a supported model (e.g. gemini-flash-latest)."
+            )
+            return _resp(503, {
                 "success": False,
-                "error_code": "RATE_LIMIT_EXCEEDED",
-                "message": "AI is busy. Please wait a moment and try again.",
+                "error_code": "AI_MODEL_UNAVAILABLE",
+                "message": "AI model configuration error. Please contact the administrator.",
+            })
+
+        if (("quota" in err_str and "exceeded" in err_str) or "resource_exhausted" in err_str
+                or ("429" in err_str and "rate" in err_str)
+                or "503" in err_str or "unavailable" in err_str or "high demand" in err_str):
+            # Multi-language crop keywords map
+            crop_map = {
+                "groundnut": ["groundnut", "நிலக்கடலை", "கடலை", "मूंगफली", "നിലക്കടല"],
+                "tomato": ["tomato", "தக்காளி", "टमाटर", "തക്കാളി"],
+                "paddy": ["paddy", "rice", "நெல்", "அரிசி", "धान", "चावल", "നെല്ല്", "നെൽ"],
+                "wheat": ["wheat", "கோதுமை", "गेहूं", "गेहूँ", "ഗോതമ്പ്"],
+                "cotton": ["cotton", "பருத்தி", "कपास", "പരുത്തി"],
+                "sugarcane": ["sugarcane", "கரும்பு", "गन्ना", "കരിമ്പ്"],
+                "sunflower": ["sunflower", "சூரியகாந்தி", "सूरजमुखी", "സൂര്യകാന്തി"],
+                "eggplant": ["eggplant", "brinjal", "கத்தரிக்காய்", "बैंगन", "വഴുതന"],
+                "turmeric": ["turmeric", "மஞ்சள்", "हल्दी", "മഞ്ഞൾ"],
+                "blackgram": ["blackgram", "உளுந்து", "उड़द", "ഉഴുന്ന്"],
+            }
+            matched_crop = None
+            msg_lower = req.message.lower()
+            for cname, aliases in crop_map.items():
+                if any(alias.lower() in msg_lower for alias in aliases):
+                    matched_crop = cname.capitalize()
+                    break
+
+            if matched_crop:
+                if req.language == "ta":
+                    fallback_ans = (
+                        f"{matched_crop} பயிர் பற்றி கேட்டதற்கு நன்றி! AI சேவை தற்காலிகமாக இடைநிறுத்தப்பட்டுள்ளது. "
+                        f"{matched_crop} சாகுபடியில், மண் பரிசோதனை அடிப்படையில் சரியான NPK உரங்களை இடவும், "
+                        f"போதுமான நீர் வழங்கவும், சரியான நேரத்தில் களை நீக்கவும். "
+                        f"இலை நோய் கண்டறிய Leaf Scan பகுதியில் புகைப்படம் எடுத்து துல்லியமான தீர்வை பெறவும்."
+                    )
+                elif req.language == "hi":
+                    fallback_ans = (
+                        f"{matched_crop} के बारे में आपके प्रश्न के लिए धन्यवाद! AI सेवा अस्थायी रूप से सीमित है। "
+                        f"{matched_crop} की खेती में अच्छी पैदावार के लिए मिट्टी परीक्षण के अनुसार NPK खाद डालें, "
+                        f"उचित सिंचाई और समय पर खरपतवार नियंत्रण करें। "
+                        f"पत्तों पर रोग के लिए Leaf Scan से फोटो लेकर सटीक निदान पाएं।"
+                    )
+                elif req.language == "te":
+                    fallback_ans = (
+                        f"{matched_crop} గురించి మీ ప్రశ్నకు ధన్యవాదాలు! AI సేవ తాత్కాలికంగా పరిమితంగా ఉంది. "
+                        f"{matched_crop} సాగులో మంచి దిగుబడి కోసం మట్టి పరీక్ష ఆధారంగా NPK ఎరువులు వేయండి, "
+                        f"సక్రమంగా నీరు పెట్టండి, కలుపు మొక్కలు సకాలంలో తీయండి. "
+                        f"ఆకు వ్యాధులకు Leaf Scan లో ఫోటో తీసి ఖచ్చితమైన పరిష్కారం పొందండి."
+                    )
+                elif req.language == "ml":
+                    fallback_ans = (
+                        f"{matched_crop} കൃഷിയെ കുറിച്ചുള്ള ചോദ്യത്തിന് നന്ദി! AI സേവനം താൽക്കാലികമായി പരിമിതമാണ്. "
+                        f"{matched_crop} കൃഷിയിൽ ഉയർന്ന വിളവ് ലഭിക്കാൻ മണ്ണ് പരിശോധനാ ഫലമനുസരിച്ച് NPK വളം ഇടുക, "
+                        f"ആവശ്യമായ ജലസേചനം നൽകുക, കള നിയന്ത്രണം ശരിയായ സമയത്ത് നടത്തുക. "
+                        f"ഇലകളിൽ രോഗ ലക്ഷണങ്ങൾ കണ്ടെത്തിയാൽ Leaf Scan ഉപയോഗിക്കുക."
+                    )
+                else:
+                    fallback_ans = (
+                        f"Thank you for asking about {matched_crop}! The AI assistant is temporarily limited due to quota. "
+                        f"For {matched_crop} cultivation: apply balanced NPK fertilizer per soil test results, "
+                        f"maintain proper irrigation schedule, and practice timely weed management per ICAR/TNAU guidelines. "
+                        f"For leaf disease diagnosis, use the Leaf Scan tab to get an immediate AI-powered diagnostic."
+                    )
+                return _resp(200, {
+                    "success": True,
+                    "conversation_id": cid,
+                    "answer": fallback_ans,
+                    "response": fallback_ans,
+                    "language": req.language,
+                })
+
+            # General agricultural query fallback if quota/rate limited
+            if req.language == "ta":
+                gen_ans = "உங்கள் விவசாய கேள்விக்கு நன்றி. AI சேவை தற்காலிகமாக இடைநிறுத்தப்பட்டுள்ளது. பயிர்களில் அதிக மகசூல் பெற சரியான நேரத்தில் இயற்கை மற்றும் பரிந்துரைக்கப்பட்ட உரங்களை இட்டு, நீர்ப்பாசனத்தை பராமரிக்கவும். Leaf Scan மூலம் இலை நோய் கண்டறியலாம்."
+            elif req.language == "hi":
+                gen_ans = "आपके कृषि प्रश्न के लिए धन्यवाद। AI सेवा अस्थायी रूप से सीमित है। फसलों की अच्छी वृद्धि के लिए संतुलित पोषण और समय पर कीट/रोग नियंत्रण आवश्यक है। पत्तों के रोग निदान के लिए Leaf Scan का उपयोग करें।"
+            elif req.language == "te":
+                gen_ans = "మీ వ్యవసాయ ప్రశ్నకు ధన్యవాదాలు. AI సేవ తాత్కాలికంగా పరిమితంగా ఉంది. పంటల ఆరోగ్యానికి సమతుల్య పోషకాలు మరియు సకాలంలో రోగ నివారణ అవసరం. ఆకు వ్యాధుల నిర్ధారణకు Leaf Scan ఉపయోగించండి."
+            elif req.language == "ml":
+                gen_ans = "നിങ്ങളുടെ കൃഷി ചോദ്യത്തിന് നന്ദി. AI സേവനം താൽക്കാലികമായി പരിമിതമാണ്. വിളകളുടെ ആരോഗ്യകരമായ വളർച്ചയ്ക്ക് സമീകൃത വളപ്രയോഗവും കൃത്യസമയത്തുള്ള രോഗനിയന്ത്രണവും അത്യന്താപേക്ഷിതമാണ്. ഇലകളിലെ രോഗ നിർണ്ണയത്തിന് Leaf Scan ഉപയോഗിക്കുക."
+            else:
+                gen_ans = "Thank you for your farming question! The AI assistant is temporarily limited due to quota. For optimal crop health: ensure regular field monitoring, apply balanced fertilization based on soil testing, practice timely pest and disease management per ICAR/TNAU guidelines, and use the Leaf Scan tab for instant leaf disease diagnosis."
+
+            return _resp(200, {
+                "success": True,
+                "conversation_id": cid,
+                "answer": gen_ans,
+                "response": gen_ans,
+                "language": req.language,
             })
         if "api_key" in err_str or ("invalid" in err_str and "key" in err_str):
             return _resp(503, {
@@ -471,6 +736,7 @@ RULES:
                 "prevention": parsed.get("prevention", ""),
                 "precautions": parsed.get("precautions", ""),
                 "response": parsed.get("formatted_text", raw_text),
+                "source": parsed.get("source") or (matched_rec.get("source") if matched_rec else None) or "TNAU Agritech Portal / ICAR",
                 "language": lang,
             })
         elif raw_text:
@@ -489,39 +755,89 @@ RULES:
                 "prevention": "",
                 "precautions": "",
                 "response": raw_text,
+                "source": (matched_rec.get("source") if matched_rec else None) or "TNAU Agritech Portal / ICAR",
                 "language": lang,
             })
         else:
             raise ValueError("Gemini returned an empty response")
 
     except Exception as e:
-        logger.error(f"[CropDisease] Error: {e}. Raw was: '{raw_text[:200] if raw_text else 'empty'}'", exc_info=True)
-        # Fallback if AI fails but DB has info
+        logger.error(
+            f"[CropDisease] Gemini error — model={_get_model_name()} crop={crop_in} disease={disease_in}: "
+            f"{type(e).__name__}: {e}. Raw response was: '{raw_text[:300] if raw_text else 'empty'}'",
+            exc_info=True
+        )
+        # ── DB Fallback: Always return success:true when DB has data ──────────
+        # This ensures the Flutter Crop & Disease Care screen always shows info
+        # even when Gemini is unavailable.
         if matched_rec:
             dosage_val = str(matched_rec.get('dosage', '')).strip()
             unit_val = str(matched_rec.get('dosage_unit', '')).strip()
             clean_dosage = dosage_val if (unit_val.lower() in dosage_val.lower() or not unit_val) else f"{dosage_val} {unit_val}"
+            prob_type = matched_rec.get('problem_type', 'Disease')
+            product = matched_rec.get('product_name') or ''
+            ingredient = matched_rec.get('active_ingredient') or ''
+            treatment_str = f"{product} ({ingredient})".strip().strip('()')
+            prevention = matched_rec.get('prevention') or ''
+            application = matched_rec.get('application_method') or ''
+            timing = matched_rec.get('application_timing') or ''
+            precautions = matched_rec.get('precautions') or ''
+            source = matched_rec.get('source') or 'TNAU/ICAR'
+            fert = matched_rec.get('fertilizer')
+            fert_str = ''
+            if fert:
+                fert_str = f"{fert.get('name', '')} — {fert.get('dosage', '')} {fert.get('dosage_unit', '')}".strip()
+
+            formatted = (
+                f"🌿 **{crop_in} — {disease_in}**\n\n"
+                f"📋 **Overview**\n{matched_rec.get('purpose', f'{prob_type} management for {disease_in} in {crop_in}.')}\n\n"
+                f"💊 **Treatment**\n{treatment_str if treatment_str else 'Consult local agricultural extension officer.'}\n"
+                f"• Dosage: {clean_dosage}\n"
+                f"• Application: {application}\n"
+                f"• Timing: {timing}\n"
+                f"• Organic Alternative: {matched_rec.get('organic_alternative') or 'N/A'}\n\n"
+                f"🌱 **Fertilizer / Nutrition**\n{fert_str if fert_str else 'Apply balanced fertilizer per soil test results.'}\n\n"
+                f"🛡️ **Prevention**\n{prevention}\n\n"
+                f"⚠️ **Precautions**\n{precautions if precautions else 'Follow product label. Wear appropriate PPE.'}\n\n"
+                f"📚 **Source:** {source}"
+            )
+            logger.info(f"[CropDisease] DB fallback success — crop={crop_in} disease={disease_in}")
             return _resp(200, {
                 "success": True,
                 "crop": crop_in,
                 "disease": disease_in,
-                "overview": matched_rec.get("purpose", ""),
-                "symptoms": f"Common symptoms of {disease_in} in {crop_in}.",
-                "fertilizer": matched_rec.get("organic_alternative", "Balanced NPK fertilizer per soil test."),
-                "treatment": f"{matched_rec.get('product_name', '')} ({matched_rec.get('active_ingredient', '')})",
+                "overview": matched_rec.get("purpose", f"{disease_in} management in {crop_in}."),
+                "symptoms": f"Inspect leaves and stems for characteristic {disease_in} symptoms in {crop_in}.",
+                "fertilizer": fert_str or matched_rec.get("organic_alternative", "Apply balanced NPK per soil test."),
+                "treatment": treatment_str,
                 "dosage": clean_dosage,
-                "timing": matched_rec.get("application_timing", ""),
-                "prevention": matched_rec.get("prevention", ""),
-                "precautions": matched_rec.get("precautions", ""),
-                "response": f"**{crop_in} — {disease_in}**\n\nTreatment: {matched_rec.get('product_name', '')}\nDosage: {clean_dosage}\nApplication: {matched_rec.get('application_method', '')}\nPrevention: {matched_rec.get('prevention', '')}",
+                "timing": timing,
+                "prevention": prevention,
+                "precautions": precautions,
+                "response": formatted,
                 "language": lang,
+                "source": source,
             })
 
-        return _resp(500, {
+        # No DB entry and Gemini failed — return informative response
+        return _resp(200, {
             "success": False,
-            "error_code": "AI_ERROR",
-            "message": "Unable to generate recommendation at this moment. Please try again.",
+            "crop": crop_in,
+            "disease": disease_in,
+            "overview": "",
+            "symptoms": "",
+            "fertilizer": "",
+            "treatment": "",
+            "dosage": "",
+            "timing": "",
+            "prevention": "",
+            "precautions": "",
+            "error_code": "NO_RECOMMENDATION",
+            "message": f"AI service unavailable and no database entry found for {crop_in} — {disease_in}. Please consult your local agricultural extension officer.",
+            "response": f"ℹ️ Care information for **{crop_in} — {disease_in}** is not available at this time.\n\nPlease consult your local TNAU Krishi Vigyan Kendra or agricultural extension officer for specific treatment recommendations.",
+            "language": lang,
         })
+
 
 
 # ── Route definitions (supporting both /chat and /ai/chat) ───────────────────
@@ -559,7 +875,7 @@ async def chat_health():
         "chat_configured": configured,
         "gemini_reachable": gemini_reachable,
         "model": model_name,
-        "languages": ["en", "ta", "hi", "ml"],
+        "languages": ["en", "ta", "hi", "te", "ml"],
         "endpoints": [
             "POST /api/chat",
             "POST /api/ai/chat",

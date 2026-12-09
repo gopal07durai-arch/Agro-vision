@@ -467,6 +467,15 @@ class _CropDiseaseScreenState extends State<CropDiseaseScreen> {
                 color: isDark ? Colors.white60 : const Color(0xFF64748B),
               ),
             ),
+            const SizedBox(height: 6),
+            Text(
+              'Consulting AI & database...',
+              style: TextStyle(
+                fontFamily: 'Poppins',
+                fontSize: 11,
+                color: isDark ? Colors.white38 : const Color(0xFF94A3B8),
+              ),
+            ),
           ],
         ),
       ),
@@ -474,27 +483,60 @@ class _CropDiseaseScreenState extends State<CropDiseaseScreen> {
   }
 
   Widget _buildErrorView(bool isDark, AppLocalizations l10n) {
+    // Determine if this is a network/AI error vs truly no data
+    final isNoData = _errorMessage != null &&
+        (_errorMessage!.contains('NOT_FOUND') || _errorMessage!.contains('not available'));
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.red.withOpacity(0.08),
+        color: isNoData
+            ? Colors.orange.withOpacity(0.08)
+            : Colors.red.withOpacity(0.08),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.red.withOpacity(0.3)),
+        border: Border.all(
+          color: isNoData
+              ? Colors.orange.withOpacity(0.3)
+              : Colors.red.withOpacity(0.3),
+        ),
       ),
       child: Column(
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.error_outline_rounded, color: Colors.red, size: 24),
+              Icon(
+                isNoData ? Icons.info_outline_rounded : Icons.wifi_off_rounded,
+                color: isNoData ? Colors.orange : Colors.red,
+                size: 22,
+              ),
               const SizedBox(width: 12),
               Expanded(
-                child: Text(
-                  _errorMessage ?? '',
-                  style: TextStyle(
-                    fontFamily: 'Poppins',
-                    fontSize: 13,
-                    color: isDark ? Colors.white70 : const Color(0xFF334155),
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isNoData
+                          ? 'No database entry found'
+                          : 'Unable to connect to AI service',
+                      style: TextStyle(
+                        fontFamily: 'Poppins',
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _errorMessage ?? 'Please check your connection and try again.',
+                      style: TextStyle(
+                        fontFamily: 'Poppins',
+                        fontSize: 12,
+                        color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -674,6 +716,40 @@ class _CropDiseaseScreenState extends State<CropDiseaseScreen> {
             color: const Color(0xFFEF4444),
             isDark: isDark,
           ),
+
+        // Source Attribution
+        Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+            ),
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.verified_rounded,
+                size: 14,
+                color: AppTheme.emeraldGreen,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Source: ${r.source ?? 'TNAU / ICAR Agricultural Database'}',
+                  style: TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 11,
+                    fontStyle: FontStyle.italic,
+                    color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ).animate().fadeIn(delay: 200.ms),
 
         const SizedBox(height: 16),
 

@@ -11,8 +11,25 @@
 import type { DiseaseInfo, ChatMessage, ValidationResult } from '../types';
 
 const GEMINI_KEY   = (import.meta.env.VITE_GEMINI_API_KEY ?? '').trim();
-const GEMINI_MODEL = 'gemini-2.0-flash';
+const GEMINI_MODEL = 'gemini-flash-lite-latest';  // gemini-flash-lite-latest: confirmed 1.9s avg latency on this key
 const BASE_URL     = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
+
+// ─── Key validity check ───────────────────────────────────────────────────────
+// Valid Gemini API keys start with 'AIza'. Warn early if key is missing/wrong.
+if (!GEMINI_KEY) {
+  console.warn('[AgroVision] VITE_GEMINI_API_KEY is not set — AI features will use fallback mode.');
+} else if (!GEMINI_KEY.startsWith('AIza') && !GEMINI_KEY.startsWith('AQ.')) {
+  console.warn(
+    '[AgroVision] VITE_GEMINI_API_KEY appears invalid. ' +
+    'Get a valid key at https://aistudio.google.com/app/apikey — AI features will use fallback mode.'
+  );
+}
+
+/** Returns true if a plausibly valid Gemini key is configured. */
+export function geminiAvailable(): boolean {
+  // Accept both AIzaSy-prefixed (standard) and AQ.-prefixed (Vertex AI Express / AI Studio) keys
+  return GEMINI_KEY.startsWith('AIza') || GEMINI_KEY.startsWith('AQ.');
+}
 
 // ─── Low-level text call ──────────────────────────────────────────────────────
 
@@ -197,28 +214,100 @@ export async function getDiseaseExplanation(
   targetLangName = 'English'
 ): Promise<DiseaseInfo> {
   const isHealthy = disease.toLowerCase() === 'healthy';
+  const lang = targetLangName.toLowerCase();
 
-  const fallback: DiseaseInfo = {
-    overview: isHealthy
-      ? `Your ${crop} plant is in excellent health.`
-      : `${disease} detected in ${crop}.`,
-    symptoms: isHealthy
-      ? ['Vibrant leaves', 'Normal growth']
-      : ['Visible lesions', 'Yellowing of leaves', 'Wilting'],
-    cause: isHealthy ? 'Healthy crop.' : 'Pathogen infection under favourable conditions.',
-    spreadMethod: isHealthy ? 'N/A' : 'Spreads via wind, water splash, infected tools.',
-    biofertilizer: isHealthy ? 'Azospirillum + PSB Mix' : 'Pseudomonas fluorescens',
-    dosage: '2.5 kg per acre',
-    applicationMethod: 'Foliar spray or soil drench',
-    precautions: ['Apply in early morning or evening', 'Avoid spraying during rain'],
-    organicControl: ['Neem oil spray (5 ml/L)', 'Trichoderma viride drench'],
-    chemicalControl: ['Mancozeb 75WP @ 2.5g/L', 'Copper oxychloride 50WP @ 3g/L'],
-    recoveryTime: isHealthy ? 'N/A' : '3–4 weeks with treatment',
-    preventiveMeasures: ['Crop rotation', 'Field sanitation', 'Good drainage'],
-    farmerFriendlyExplanation: isHealthy
-      ? `Your ${crop} is healthy. Maintain regular care.`
-      : `Treat your ${crop} for ${disease} promptly. Apply recommended spray in morning/evening.`,
-  };
+  let fallback: DiseaseInfo;
+
+  if (lang.includes('tamil') || lang === 'ta') {
+    fallback = {
+      overview: isHealthy
+        ? `உங்கள் ${crop} பயிர் சிறந்த ஆரோக்கியத்துடன் உள்ளது.`
+        : `${crop} பயிரில் ${disease} பாதிப்பு கண்டறியப்பட்டுள்ளது.`,
+      symptoms: isHealthy
+        ? ['ஆரோக்கியமான பசுமையான இலைகள்', 'சீரான வளர்ச்சி']
+        : ['இலைகளில் புள்ளிகள் அல்லது கருகல்', 'இலைகள் மஞ்சள் நிறமாதல்', 'செடி வாடுதல்'],
+      cause: isHealthy ? 'ஆரோக்கியமான பயிர்.' : 'சாதகமான ஈரப்பதமான வானிலையில் பூஞ்சை அல்லது பாக்டீரியா தொற்று.',
+      spreadMethod: isHealthy ? 'பொருந்தாது' : 'காற்று, நீர் தெளிப்பு மற்றும் பாதிக்கப்பட்ட உபகரணங்கள் மூலம் பரவுகிறது.',
+      biofertilizer: isHealthy ? 'அசோஸ்பைரில்லம் + பாஸ்போபாக்டீரியா கலவை' : 'சூடோமோனாஸ் ஃப்ளோரசன்ஸ் / டிரைக்கோடெர்மா விரிடி',
+      dosage: 'ஏக்கருக்கு 2.5 கிலோ (மண்ணில் இடுதல் அல்லது தெளிப்பு)',
+      applicationMethod: 'இலைவழித் தெளிப்பு அல்லது வேர் நனைத்தல்',
+      precautions: ['அதிகாலை அல்லது மாலையில் தெளிக்கவும்', 'மழை பெய்யும் போது தெளிப்பதைத் தவிர்க்கவும்'],
+      organicControl: ['வேப்ப எண்ணெய் கரைசல் (5 மி.லி/லிட்டர்)', 'டிரைக்கோடெர்மா விரிடி உயிர் பூஞ்சைக்கொல்லி'],
+      chemicalControl: ['மேன்கோசெப் 75WP @ 2.5 கிராம்/லிட்டர்', 'காப்பர் ஆக்ஸிகுளோரைடு 50WP @ 3 கிராம்/லிட்டர்'],
+      recoveryTime: isHealthy ? 'பொருந்தாது' : 'சரியான சிகிச்சையுடன் 2–3 வாரங்கள்',
+      preventiveMeasures: ['பயிர் சுழற்சி முறை', 'வயல் தூய்மை', 'முறையான வடிகால் வசதி'],
+      farmerFriendlyExplanation: isHealthy
+        ? `உங்கள் ${crop} ஆரோக்கியமாக உள்ளது. வழக்கமான உரப் பராமரிப்பைத் தொடரவும்.`
+        : `பாதிக்கப்பட்ட இலைகளை அகற்றி, பரிந்துரைக்கப்பட்ட உயிர் அல்லது ரசாயனக் கரைசலை காலை அல்லது மாலை வேளையில் தெளிக்கவும்.`,
+    };
+  } else if (lang.includes('hindi') || lang === 'hi') {
+    fallback = {
+      overview: isHealthy
+        ? `आपकी ${crop} की फसल पूरी तरह स्वस्थ है।`
+        : `${crop} में ${disease} का प्रकोप पाया गया है।`,
+      symptoms: isHealthy
+        ? ['हरी और चमकदार पत्तियां', 'सामान्य और स्वस्थ वृद्धि']
+        : ['पत्तियों पर धब्बे या झुलसा', 'पत्तियों का पीला पड़ना', 'पौधे का मुरझाना'],
+      cause: isHealthy ? 'स्वस्थ फसल।' : 'अनुकूल मौसम में फफूंद या जीवाणु संक्रमण।',
+      spreadMethod: isHealthy ? 'लागू नहीं' : 'हवा, पानी के छींटों और संक्रमित औजारों से फैलता है।',
+      biofertilizer: isHealthy ? 'एज़ोस्पिरिलम + PSB मिक्स' : 'स्यूडोमोनास फ्लोरेसेंस / ट्राइकोडर्मा विरिडी',
+      dosage: '2.5 किग्रा प्रति एकड़ (मिट्टी में या छिड़काव)',
+      applicationMethod: 'पत्तियों पर छिड़काव या जड़ों के पास डालें',
+      precautions: ['सुबह या शाम के समय ही छिड़काव करें', 'बारिश के समय छिड़काव से बचें'],
+      organicControl: ['नीम का तेल (5 मिली/लीटर)', 'ट्राइकोडर्मा विरिडी फफूंदनाशी'],
+      chemicalControl: ['मैनकोजेब 75WP @ 2.5 ग्राम/लीटर', 'कॉपर ऑक्सीक्लोराइड 50WP @ 3 ग्राम/लीटर'],
+      recoveryTime: isHealthy ? 'लागू नहीं' : 'उपचार के साथ 2–3 सप्ताह',
+      preventiveMeasures: ['फसल चक्र अपनाएं', 'खेत की स्वच्छता रखें', 'उचित जल निकासी करें'],
+      farmerFriendlyExplanation: isHealthy
+        ? `आपकी ${crop} स्वस्थ है। नियमित खाद और सिंचाई जारी रखें।`
+        : `संक्रमित पत्तियों को तुरंत हटा दें और सुबह या शाम के समय अनुशंसित छिड़काव करें।`,
+    };
+  } else if (lang.includes('malayalam') || lang === 'ml') {
+    fallback = {
+      overview: isHealthy
+        ? `നിങ്ങളുടെ ${crop} വിള വളരെ ആരോഗ്യത്തോടെയിരിക്കുന്നു.`
+        : `${crop} വിളയിൽ ${disease} രോഗബാധ കണ്ടെത്തിയിരിക്കുന്നു.`,
+      symptoms: isHealthy
+        ? ['ആരോഗ്യമുള്ള പച്ച ഇലകൾ', 'മികച്ച വളർച്ച']
+        : ['ഇലകളിൽ പാടുകൾ അല്ലെങ്കിൽ കരിച്ചിൽ', 'ഇലകൾ മഞ്ഞളിക്കുന്നത്', 'ചെടി വാടുന്നത്'],
+      cause: isHealthy ? 'ആരോഗ്യമുള്ള വിള.' : 'അനുകൂല കാലാവസ്ഥയിൽ കുമിൾ അല്ലെങ്കിൽ ബാക്ടീരിയ ബാധ.',
+      spreadMethod: isHealthy ? 'ബാധകമല്ല' : 'കാറ്റ്, വെള്ളം, രോഗബാധിത ഉപകരണങ്ങൾ എന്നിവ വഴി പകരുന്നു.',
+      biofertilizer: isHealthy ? 'അസോസ്പൈറില്ലം + PSB മിശ്രിതം' : 'സ്യൂഡോമോണാസ് ഫ്ലൂറസെൻസ് / ട്രൈക്കോഡെർമ',
+      dosage: 'ഏക്കറിന് 2.5 കിലോഗ്രാം',
+      applicationMethod: 'ഇലകളിൽ തളിക്കുകയോ വേരുകളിൽ ഒഴിക്കുകയോ ചെയ്യുക',
+      precautions: ['രാവിലെയോ വൈകുന്നേരമോ മാത്രം തളിക്കുക', 'മഴയുള്ളപ്പോൾ തളിക്കരുത്'],
+      organicControl: ['വേപ്പെണ്ണ മിശ്രിതം (5 മില്ലി/ലിറ്റർ)', 'ട്രൈക്കോഡെർമ ജൈവകുമിൾനാശിനി'],
+      chemicalControl: ['മാങ്കോസെബ് 75WP @ 2.5 ഗ്രാം/ലിറ്റർ', 'കോപ്പർ ഓക്സിക്ലോറൈഡ് @ 3 ഗ്രാം/ലിറ്റർ'],
+      recoveryTime: isHealthy ? 'ബാധകമല്ല' : 'കൃത്യമായ ചികിത്സയോടെ 2–3 ആഴ്ചകൾ',
+      preventiveMeasures: ['വിളപരിക്രമം', 'തോട്ട ശുചിത്വം', 'നീർവാർച്ച സൗകര്യം'],
+      farmerFriendlyExplanation: isHealthy
+        ? `നിങ്ങളുടെ ${crop} പൂർണ്ണ ആരോഗ്യത്തിലാണ്. പതിവ് പരിചരണം തുടരുക.`
+        : `രോഗബാധിതമായ ഇലകൾ നീക്കം ചെയ്യുകയും ശുപാർശ ചെയ്ത മരുന്ന് രാവിലെയോ വൈകുന്നേരമോ തളിക്കുകയും ചെയ്യുക.`,
+    };
+  } else {
+    // English default
+    fallback = {
+      overview: isHealthy
+        ? `Your ${crop} plant is in excellent health.`
+        : `${disease} detected in ${crop}.`,
+      symptoms: isHealthy
+        ? ['Vibrant green leaves', 'Normal healthy growth']
+        : ['Visible lesions or blight spots', 'Yellowing of leaves', 'Wilting'],
+      cause: isHealthy ? 'Healthy crop.' : 'Pathogen infection under favourable environmental conditions.',
+      spreadMethod: isHealthy ? 'N/A' : 'Spreads via wind, water splash, and infected farming tools.',
+      biofertilizer: isHealthy ? 'Azospirillum + PSB Mix' : 'Pseudomonas fluorescens / Trichoderma viride',
+      dosage: '2.5 kg per acre (soil drench or spray)',
+      applicationMethod: 'Foliar spray or root zone drench',
+      precautions: ['Apply in early morning or late evening', 'Avoid spraying during rainfall'],
+      organicControl: ['Neem oil spray (5 ml/L)', 'Trichoderma viride drench'],
+      chemicalControl: ['Mancozeb 75WP @ 2.5g/L', 'Copper oxychloride 50WP @ 3g/L'],
+      recoveryTime: isHealthy ? 'N/A' : '2–3 weeks with proper treatment',
+      preventiveMeasures: ['Crop rotation', 'Field sanitation', 'Adequate drainage'],
+      farmerFriendlyExplanation: isHealthy
+        ? `Your ${crop} is healthy. Maintain regular care and balanced irrigation.`
+        : `Remove severely infected leaves and apply the recommended bio or chemical spray during morning or evening hours.`,
+    };
+  }
 
   try {
     const raw = await callGemini(DISEASE_PROMPT(crop, disease, targetLangName));
@@ -236,7 +325,7 @@ export async function getDiseaseExplanation(
     }
     return parsed;
   } catch (err) {
-    console.warn('getDiseaseExplanation failed, using fallback:', err);
+    console.warn('getDiseaseExplanation failed, using localized fallback:', err);
     return fallback;
   }
 }
@@ -244,21 +333,27 @@ export async function getDiseaseExplanation(
 // ─── 3. Follow-up chatbot ─────────────────────────────────────────────────────
 
 const CHAT_SYSTEM = (crop: string, disease: string, targetLangName = 'English') =>
-  `You are a knowledgeable agricultural assistant specializing in crop health for ${crop} plants.
+  `You are an expert agricultural AI assistant helping farmers with crop health for ${crop}.
 ${disease.toLowerCase() === 'healthy'
   ? `The farmer's ${crop} is currently healthy.`
   : `The farmer's ${crop} has been diagnosed with "${disease}".`
 }
 
 CRITICAL LANGUAGE MANDATE:
-You MUST respond STRICTLY in ${targetLangName} language only.
-Do NOT reply in English or mix multiple languages.
-Use simple, practical, farmer-friendly terms in ${targetLangName}.
+You MUST respond STRICTLY and ENTIRELY in the ${targetLangName} language only.
+Do NOT use English words or mix languages unless technical chemical formulation names (e.g. 75WP) require it.
+The farmer is reading this strictly in ${targetLangName}.
+Keep all sentences, vocabulary, and advice natural, clear, practical, and understandable for local farmers in ${targetLangName}.
 
 Guidelines:
-- Answer ONLY questions about crop health, treatment, and care
-- Maximum 3 short paragraphs per reply
-- Do NOT mention AI, Gemini, or language models`;
+- Answer ONLY questions about crop health, treatment, and agronomic care
+- Maximum 3 short, easy-to-read paragraphs or bullet points per reply
+- Do NOT mention AI, Gemini, or underlying systems`;
+
+/** Returns true if the backend chat endpoint is expected to be available. */
+export function backendChatAvailable(): boolean {
+  return true;
+}
 
 export async function getChatResponse(
   crop: string,
@@ -266,6 +361,66 @@ export async function getChatResponse(
   history: ChatMessage[],
   targetLangName = 'English'
 ): Promise<string> {
+  const { CHAT_ENDPOINT } = await import('../config/apiConfig');
+  const languageCode = (() => {
+    const map: Record<string, string> = { 'Tamil': 'ta', 'Hindi': 'hi', 'Malayalam': 'ml', 'English': 'en' };
+    return map[targetLangName] || 'en';
+  })();
+
+  // Prefer backend /api/chat (server-side API key, better fallback handling)
+  try {
+    const backendHistory = history
+      .filter(m => m.content && m.content.trim())
+      .map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.content }));
+
+    const scanContext = (crop && disease && crop !== 'unknown') ? {
+      crop,
+      disease,
+      severity: 'Medium',
+    } : undefined;
+
+    const res = await fetch(CHAT_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: history[history.length - 1]?.content || '',
+        language: languageCode,
+        history: backendHistory.slice(0, -1),
+        scan_context: scanContext,
+      }),
+      signal: AbortSignal.timeout(30000),
+    });
+
+    if (res.ok) {
+      const data = await res.json();
+      if (data.success && (data.answer || data.response)) {
+        return data.answer || data.response;
+      }
+      if (!data.success && data.message) {
+        console.warn('[Chat] Backend chat returned error:', data.message);
+      }
+    }
+  } catch (backendErr) {
+    console.warn('[Chat] Backend chat unavailable, trying direct Gemini call:', backendErr);
+  }
+
+  // Fallback: direct Gemini call if backend unavailable
+  if (!geminiAvailable()) {
+    if (languageCode === 'ta') {
+      return `AI உதவியாளர் தற்போது ஆஃப்லைனில் உள்ளது. ${crop} பயிரில் ${disease} மேலாண்மைக்கான உடனடி வழிகாட்டலுக்கு உங்கள் பகுதி வேளாண்மை அலுவலரைத் தொடர்பு கொள்ளவும்.`;
+    }
+    if (languageCode === 'hi') {
+      return `AI सहायक वर्तमान में ऑफलाइन मोड में है। ${crop} में ${disease} नियंत्रण के लिए कृपया अपने स्थानीय कृषि विस्तार अधिकारी से संपर्क करें।`;
+    }
+    if (languageCode === 'ml') {
+      return `AI അസിസ്റ്റന്റ് ഇപ്പോൾ ഓഫ്‌ലൈൻ മോഡിലാണ്. ${crop} വിളയിൽ ${disease} രോഗനിയന്ത്രണ മാർഗ്ഗനിർദ്ദേശങ്ങൾക്ക് ദയവായി നിങ്ങളുടെ പ്രാദേശിക കൃഷി ഓഫീസറെ ബന്ധപ്പെടുക.`;
+    }
+    return (
+      `I'm currently running in offline mode because the AI service is not configured. ` +
+      `For ${crop} affected by ${disease}, please consult your local agricultural extension officer for specific treatment guidance.`
+    );
+  }
+
   const messages = history.map((m) => ({
     role: m.role === 'user' ? ('user' as const) : ('model' as const),
     parts: [{ text: m.content }],
@@ -275,9 +430,19 @@ export async function getChatResponse(
     return await callGeminiChat(messages, CHAT_SYSTEM(crop, disease, targetLangName));
   } catch (err) {
     console.error('Chat response error:', err);
-    return 'Error generating response. Please try again.';
+    if (languageCode === 'ta') {
+      return 'AI சேவையுடன் இணைப்பதில் சிக்கல் ஏற்பட்டது. உங்கள் இணைய இணைப்பைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.';
+    }
+    if (languageCode === 'hi') {
+      return 'AI सेवा से कनेक्ट करने में असमर्थ। कृपया इंटरनेट कनेक्शन जांचें और पुनः प्रयास करें।';
+    }
+    if (languageCode === 'ml') {
+      return 'AI സേവനവുമായി ബന്ധപ്പെടാൻ കഴിഞ്ഞില്ല. ദയവായി ഇന്റർനെറ്റ് കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.';
+    }
+    return 'Unable to get AI response. Please check your internet connection and try again.';
   }
 }
+
 
 // ─── 4. Vision Crop & Disease Predictor (NOT used in main pipeline) ────────────────────
 // This function is kept for development/testing only.
@@ -347,4 +512,3 @@ export async function predictWithGeminiVision(
     severity:           (parsed.severity as 'Low' | 'Medium' | 'High') ?? 'Medium',
   };
 }
-

@@ -7,7 +7,7 @@ import { LeafValidationError } from './components/upload/LeafValidationError';
 import { AnalyzingLoader } from './components/prediction/AnalyzingLoader';
 import { PredictionPage } from './components/prediction/PredictionPage';
 import { HistoryPage } from './components/history/HistoryPage';
-import { Chat } from './components/Chat';
+import { AgroChat } from './components/AgroChat';
 import { usePrediction } from './hooks/usePrediction';
 import { checkBackendHealth } from './services/predictionService';
 import { useLanguage } from './i18n';
@@ -180,9 +180,18 @@ export default function App() {
     localStorage.setItem('agrovision-dark', String(darkMode));
   }, [darkMode]);
 
-  // Check backend health on mount
+  // Check backend health on mount and keep updated
   useEffect(() => {
-    checkBackendHealth().then(setBackendOnline);
+    const updateHealth = () => {
+      checkBackendHealth().then(setBackendOnline);
+    };
+    updateHealth();
+    const interval = setInterval(updateHealth, 10000);
+    window.addEventListener('focus', updateHealth);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', updateHealth);
+    };
   }, []);
 
   const { state: predState, analyze, reset } = usePrediction(sessionId);
@@ -251,12 +260,13 @@ export default function App() {
             onToggleDarkMode={() => setDarkMode(d => !d)}
             showBack={view === 'prediction' || view === 'chat' || view === 'history'}
             onBack={
-              view === 'chat' ? () => setView('prediction') :
+              view === 'chat' ? (predState.prediction ? () => setView('prediction') : () => setView('upload')) :
                 view === 'history' ? () => setView('upload') :
                   handleReset
             }
             onHome={handleReset}
             onScan={handleReset}
+            onChat={() => setView('chat')}
             onHistory={() => setView('history')}
             onAbout={() => setAboutOpen(true)}
             currentView={view}
@@ -309,11 +319,12 @@ export default function App() {
             />
           )}
 
-          {/* AI Chat View */}
-          {view === 'chat' && predState.prediction && (
-            <div className="flex flex-col" style={{ height: 'calc(100vh - 64px)' }}>
-              <Chat prediction={predState.prediction} />
-            </div>
+          {/* Standalone & Contextual AI Chat View */}
+          {view === 'chat' && (
+            <AgroChat
+              initialContext={predState.prediction}
+              onClose={() => setView(predState.prediction ? 'prediction' : 'upload')}
+            />
           )}
 
           {/* Scan History View */}

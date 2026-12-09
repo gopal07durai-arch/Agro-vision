@@ -41,23 +41,11 @@ class AppProvider extends ChangeNotifier {
     _sessionId = prefs.getString('session_id') ?? _generateSessionId();
     await prefs.setString('session_id', _sessionId);
 
-    // Ensure release & production mode never use local LAN or old cached development URLs
     final storedUrl = prefs.getString('api_base_url') ?? '';
-    final isLanOrLocal = storedUrl.startsWith('http://10.') ||
-        storedUrl.startsWith('http://192.168.') ||
-        storedUrl.startsWith('http://127.0.0.1') ||
-        storedUrl.startsWith('http://localhost') ||
-        storedUrl.contains(':8000') ||
-        storedUrl.isEmpty;
-
-    if (ApiConfig.isProduction || isLanOrLocal) {
-      _apiBaseUrl = ApiConfig.productionBaseUrl;
-      if (isLanOrLocal && storedUrl.isNotEmpty) {
-        // Actively migrate and purge old LAN IP from device storage
-        await prefs.setString('api_base_url', _apiBaseUrl);
-      }
-    } else {
+    if (storedUrl.isNotEmpty) {
       _apiBaseUrl = storedUrl;
+    } else {
+      _apiBaseUrl = ApiConfig.baseUrl;
     }
 
     AppConfig.setCustomApiBaseUrl(_apiBaseUrl);

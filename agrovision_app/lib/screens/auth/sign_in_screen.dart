@@ -5,6 +5,8 @@ import '../../core/l10n/app_localizations.dart';
 import '../../services/auth_service.dart';
 import '../home/home_screen.dart';
 import 'sign_up_screen.dart';
+import 'widgets/social_login_button.dart';
+import 'widgets/auth_diagnostic_dialog.dart';
 
 class SignInScreen extends StatefulWidget {
   final bool showGuestOption;
@@ -20,7 +22,12 @@ class _SignInScreenState extends State<SignInScreen> {
   final _passCtrl = TextEditingController();
   bool _obscurePass = true;
   bool _isLoading = false;
+  bool _isGoogleLoading = false;
+  bool _isFacebookLoading = false;
   String? _errorMsg;
+  bool _isNetworkError = false;
+
+  bool get _isAnyLoading => _isLoading || _isGoogleLoading || _isFacebookLoading;
 
   @override
   void dispose() {
@@ -36,6 +43,7 @@ class _SignInScreenState extends State<SignInScreen> {
     setState(() {
       _isLoading = true;
       _errorMsg = null;
+      _isNetworkError = false;
     });
 
     final result = await AuthService().signIn(
@@ -59,7 +67,77 @@ class _SignInScreenState extends State<SignInScreen> {
         MaterialPageRoute(builder: (_) => const HomeScreen()),
       );
     } else {
-      setState(() => _errorMsg = result.error ?? 'Sign in failed. Please check your credentials.');
+      final err = result.error ?? 'Sign in failed. Please check your credentials.';
+      final isNet = err.toLowerCase().contains('connect') ||
+          err.toLowerCase().contains('network') ||
+          err.toLowerCase().contains('server');
+      setState(() {
+        _errorMsg = err;
+        _isNetworkError = isNet;
+      });
+    }
+  }
+
+  Future<void> _signInWithGoogle() async {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _isGoogleLoading = true;
+      _errorMsg = null;
+      _isNetworkError = false;
+    });
+
+    final result = await AuthService().signInWithGoogle();
+
+    if (!mounted) return;
+    setState(() => _isGoogleLoading = false);
+
+    if (result.isSuccess) {
+      // In OAuth flow on mobile, browser opens and deep link triggers redirect
+      if (result.message != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(result.message!),
+            backgroundColor: AppTheme.emeraldGreen,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } else if (!result.isCancelled) {
+      setState(() {
+        _errorMsg = result.error;
+        _isNetworkError = (result.error ?? '').toLowerCase().contains('connect');
+      });
+    }
+  }
+
+  Future<void> _signInWithFacebook() async {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _isFacebookLoading = true;
+      _errorMsg = null;
+      _isNetworkError = false;
+    });
+
+    final result = await AuthService().signInWithFacebook();
+
+    if (!mounted) return;
+    setState(() => _isFacebookLoading = false);
+
+    if (result.isSuccess) {
+      if (result.message != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(result.message!),
+            backgroundColor: AppTheme.emeraldGreen,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } else if (!result.isCancelled) {
+      setState(() {
+        _errorMsg = result.error;
+        _isNetworkError = (result.error ?? '').toLowerCase().contains('connect');
+      });
     }
   }
 
@@ -72,12 +150,14 @@ class _SignInScreenState extends State<SignInScreen> {
     setState(() {
       _isLoading = true;
       _errorMsg = null;
+      _isNetworkError = false;
     });
     final result = await AuthService().resetPassword(email);
     if (!mounted) return;
     setState(() {
       _isLoading = false;
       _errorMsg = result.isSuccess ? result.message : result.error;
+      _isNetworkError = !result.isSuccess && (result.error ?? '').toLowerCase().contains('connect');
     });
   }
 
@@ -101,7 +181,7 @@ class _SignInScreenState extends State<SignInScreen> {
               child: Column(
                 children: [
                   _buildLogo(),
-                  const SizedBox(height: 36),
+                  const SizedBox(height: 28),
                   _buildCard(isDark, l10n),
                   const SizedBox(height: 20),
                   if (widget.showGuestOption)
@@ -119,7 +199,8 @@ class _SignInScreenState extends State<SignInScreen> {
     return Column(
       children: [
         Container(
-          width: 80, height: 80,
+          width: 80,
+          height: 80,
           decoration: BoxDecoration(
             color: Colors.white.withOpacity(0.15),
             borderRadius: BorderRadius.circular(24),
@@ -130,12 +211,35 @@ class _SignInScreenState extends State<SignInScreen> {
         const SizedBox(height: 14),
         RichText(
           text: const TextSpan(children: [
-            TextSpan(text: 'AgroVision ', style: TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.w800, fontSize: 26, color: Colors.white)),
-            TextSpan(text: 'AI', style: TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.w800, fontSize: 26, color: Color(0xFF6EE7B7))),
+            TextSpan(
+              text: 'AgroVision ',
+              style: TextStyle(
+                fontFamily: 'Poppins',
+                fontWeight: FontWeight.w800,
+                fontSize: 26,
+                color: Colors.white,
+              ),
+            ),
+            TextSpan(
+              text: 'AI',
+              style: TextStyle(
+                fontFamily: 'Poppins',
+                fontWeight: FontWeight.w800,
+                fontSize: 26,
+                color: Color(0xFF6EE7B7),
+              ),
+            ),
           ]),
         ).animate().fadeIn(delay: 200.ms),
         const SizedBox(height: 4),
-        Text('Smart Agriculture Platform', style: TextStyle(fontFamily: 'Poppins', fontSize: 12, color: Colors.white.withOpacity(0.7))).animate().fadeIn(delay: 300.ms),
+        Text(
+          'Smart Agriculture Platform',
+          style: TextStyle(
+            fontFamily: 'Poppins',
+            fontSize: 12,
+            color: Colors.white.withOpacity(0.7),
+          ),
+        ).animate().fadeIn(delay: 300.ms),
       ],
     );
   }
@@ -145,7 +249,13 @@ class _SignInScreenState extends State<SignInScreen> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(28),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.15), blurRadius: 24, offset: const Offset(0, 8))],
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.15),
+            blurRadius: 24,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
       padding: const EdgeInsets.all(28),
       child: Form(
@@ -153,9 +263,23 @@ class _SignInScreenState extends State<SignInScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(l10n.signIn, style: const TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.w800, fontSize: 22)),
+            Text(
+              l10n.signIn,
+              style: const TextStyle(
+                fontFamily: 'Poppins',
+                fontWeight: FontWeight.w800,
+                fontSize: 22,
+              ),
+            ),
             const SizedBox(height: 4),
-            Text(l10n.signInSubtitle, style: TextStyle(fontFamily: 'Poppins', fontSize: 13, color: isDark ? Colors.white54 : Colors.black45)),
+            Text(
+              l10n.signInSubtitle,
+              style: TextStyle(
+                fontFamily: 'Poppins',
+                fontSize: 13,
+                color: isDark ? Colors.white54 : Colors.black45,
+              ),
+            ),
             const SizedBox(height: 24),
             // Email
             _buildTextField(
@@ -166,7 +290,9 @@ class _SignInScreenState extends State<SignInScreen> {
               isDark: isDark,
               validator: (v) {
                 if (v == null || v.trim().isEmpty) return l10n.emailRequired;
-                if (!RegExp(r'^[^@]+@[^@]+\.[^@]+$').hasMatch(v.trim())) return l10n.emailInvalid;
+                if (!RegExp(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$').hasMatch(v.trim())) {
+                  return l10n.emailInvalid;
+                }
                 return null;
               },
             ),
@@ -192,8 +318,16 @@ class _SignInScreenState extends State<SignInScreen> {
             Align(
               alignment: Alignment.centerRight,
               child: TextButton(
-                onPressed: _isLoading ? null : _forgotPassword,
-                child: Text(l10n.forgotPassword, style: const TextStyle(fontFamily: 'Poppins', fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.emeraldGreen)),
+                onPressed: _isAnyLoading ? null : _forgotPassword,
+                child: Text(
+                  l10n.forgotPassword,
+                  style: const TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.emeraldGreen,
+                  ),
+                ),
               ),
             ),
             if (_errorMsg != null) ...[
@@ -205,40 +339,163 @@ class _SignInScreenState extends State<SignInScreen> {
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: const Color(0xFFFCA5A5)),
                 ),
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(Icons.error_outline_rounded, color: Color(0xFFEF4444), size: 16),
-                    const SizedBox(width: 8),
-                    Expanded(child: Text(_errorMsg!, style: const TextStyle(fontFamily: 'Poppins', fontSize: 12, color: Color(0xFF991B1B)))),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Padding(
+                          padding: EdgeInsets.only(top: 2),
+                          child: Icon(Icons.error_outline_rounded, color: Color(0xFFEF4444), size: 16),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _errorMsg!,
+                            style: const TextStyle(
+                              fontFamily: 'Poppins',
+                              fontSize: 12,
+                              color: Color(0xFF991B1B),
+                              height: 1.4,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (_isNetworkError) ...[
+                      const SizedBox(height: 8),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          TextButton.icon(
+                            onPressed: () => AuthDiagnosticDialog.show(context),
+                            icon: const Icon(Icons.troubleshoot_rounded, size: 14, color: Color(0xFF991B1B)),
+                            label: const Text(
+                              'Diagnose Network',
+                              style: TextStyle(
+                                fontFamily: 'Poppins',
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF991B1B),
+                              ),
+                            ),
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          TextButton.icon(
+                            onPressed: _isAnyLoading ? null : _signIn,
+                            icon: const Icon(Icons.refresh_rounded, size: 14, color: AppTheme.emeraldGreen),
+                            label: Text(
+                              l10n.networkRetry,
+                              style: const TextStyle(
+                                fontFamily: 'Poppins',
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: AppTheme.emeraldGreen,
+                              ),
+                            ),
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),
             ],
             const SizedBox(height: 20),
+            // Submit Button
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: _isLoading ? null : _signIn,
+                onPressed: _isAnyLoading ? null : _signIn,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppTheme.emeraldGreen,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  textStyle: const TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.w700, fontSize: 16),
+                  textStyle: const TextStyle(
+                    fontFamily: 'Poppins',
+                    fontWeight: FontWeight.w700,
+                    fontSize: 16,
+                  ),
                 ),
                 child: _isLoading
-                    ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
+                      )
                     : Text(l10n.signIn),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
+
+            // Social Login Divider
             Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Expanded(child: Divider(color: isDark ? Colors.white24 : Colors.black12)),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Text(
+                    l10n.orContinueWith,
+                    style: TextStyle(
+                      fontFamily: 'Poppins',
+                      fontSize: 12,
+                      color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                    ),
+                  ),
+                ),
+                Expanded(child: Divider(color: isDark ? Colors.white24 : Colors.black12)),
+              ],
+            ),
+            const SizedBox(height: 16),
+
+            // Social Buttons
+            SocialLoginButton(
+              providerType: SocialProviderType.google,
+              label: l10n.continueWithGoogle,
+              isLoading: _isGoogleLoading,
+              onPressed: _isAnyLoading ? null : _signInWithGoogle,
+            ),
+            const SizedBox(height: 10),
+            SocialLoginButton(
+              providerType: SocialProviderType.facebook,
+              label: l10n.continueWithFacebook,
+              isLoading: _isFacebookLoading,
+              onPressed: _isAnyLoading ? null : _signInWithFacebook,
+            ),
+
+            const SizedBox(height: 20),
+            Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(l10n.noAccount, style: const TextStyle(fontFamily: 'Poppins', fontSize: 13)),
                 TextButton(
-                  onPressed: () => Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const SignUpScreen())),
-                  child: Text(l10n.signUp, style: const TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.w700, color: AppTheme.emeraldGreen, fontSize: 13)),
+                  onPressed: _isAnyLoading
+                      ? null
+                      : () => Navigator.of(context).pushReplacement(
+                            MaterialPageRoute(builder: (_) => const SignUpScreen()),
+                          ),
+                  child: Text(
+                    l10n.signUp,
+                    style: const TextStyle(
+                      fontFamily: 'Poppins',
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.emeraldGreen,
+                      fontSize: 13,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -251,23 +508,19 @@ class _SignInScreenState extends State<SignInScreen> {
   Widget _buildGuestOption(AppLocalizations l10n) {
     return Column(
       children: [
-        Row(
-          children: [
-            const Expanded(child: Divider(color: Colors.white30)),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Text(l10n.orContinueWith, style: const TextStyle(fontFamily: 'Poppins', fontSize: 12, color: Colors.white60)),
-            ),
-            const Expanded(child: Divider(color: Colors.white30)),
-          ],
-        ),
-        const SizedBox(height: 12),
         SizedBox(
           width: double.infinity,
           child: OutlinedButton.icon(
-            onPressed: _continueAsGuest,
+            onPressed: _isAnyLoading ? null : _continueAsGuest,
             icon: const Icon(Icons.person_outline_rounded, color: Colors.white70),
-            label: Text(l10n.continueAsGuest, style: const TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.w600, color: Colors.white70)),
+            label: Text(
+              l10n.continueAsGuest,
+              style: const TextStyle(
+                fontFamily: 'Poppins',
+                fontWeight: FontWeight.w600,
+                color: Colors.white70,
+              ),
+            ),
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 14),
               side: BorderSide(color: Colors.white.withOpacity(0.35)),
@@ -276,8 +529,15 @@ class _SignInScreenState extends State<SignInScreen> {
           ),
         ),
         const SizedBox(height: 8),
-        Text(l10n.guestLimitNote, textAlign: TextAlign.center,
-          style: const TextStyle(fontFamily: 'Poppins', fontSize: 11, color: Colors.white54)),
+        Text(
+          l10n.guestLimitNote,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontFamily: 'Poppins',
+            fontSize: 11,
+            color: Colors.white54,
+          ),
+        ),
       ],
     ).animate().fadeIn(delay: 400.ms);
   }

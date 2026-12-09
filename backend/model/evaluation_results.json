@@ -1,0 +1,114 @@
+{
+  "crop_classifier": {
+    "model": "crop_classifier.keras",
+    "overall_accuracy": 88.2,
+    "per_crop": {
+      "Blackgram": {
+        "accuracy": 94.0,
+        "tested": 50,
+        "correct": 47
+      },
+      "Cotton": {
+        "accuracy": 72.0,
+        "tested": 50,
+        "correct": 36
+      },
+      "Eggplant": {
+        "accuracy": 98.0,
+        "tested": 50,
+        "correct": 49
+      },
+      "Groundnut": {
+        "accuracy": 100.0,
+        "tested": 50,
+        "correct": 50
+      },
+      "Paddy": {
+        "accuracy": 98.0,
+        "tested": 50,
+        "correct": 49
+      },
+      "Sugarcane": {
+        "accuracy": 100.0,
+        "tested": 50,
+        "correct": 50
+      },
+      "Sunflower": {
+        "accuracy": 86.0,
+        "tested": 50,
+        "correct": 43
+      },
+      "Tomato": {
+        "accuracy": 100.0,
+        "tested": 50,
+        "correct": 50
+      },
+      "Turmeric": {
+        "accuracy": 98.0,
+        "tested": 50,
+        "correct": 49
+      },
+      "Wheat": {
+        "accuracy": 36.0,
+        "tested": 50,
+        "correct": 18
+      }
+    }
+  },
+  "disease_models": {
+    "Cotton": {
+      "accuracy": 29.67,
+      "metrics": {
+        "Aphids": {
+          "precision": 0.2662,
+          "recall": 0.74,
+          "f1": 0.3915,
+          "tp": 37,
+          "fp": 102,
+          "fn": 13
+        },
+        "Army Worm": {
+          "precision": 0.375,
+          "recall": 0.06,
+          "f1": 0.1034,
+          "tp": 3,
+          "fp": 5,
+          "fn": 47
+        },
+        "Bacterial Blight": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 1,
+          "fn": 50
+        },
+        "Healthy": {
+          "precision": 0.3309,
+          "recall": 0.9,
+          "f1": 0.4839,
+          "tp": 45,
+          "fp": 91,
+          "fn": 5
+        },
+        "Powdery Mildew": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "tp": 0,
+          "fp": 3,
+          "fn": 50
+        },
+        "Target Spot": {
+          "precision": 0.3077,
+          "recall": 0.08,
+          "f1": 0.127,
+          "tp": 4,
+          "fp": 9,
+          "fn": 46
+        }
+      },
+      "n_samples": 300
+    }
+  }
+}

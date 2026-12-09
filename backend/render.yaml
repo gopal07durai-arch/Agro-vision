@@ -5,6 +5,7 @@ services:
     rootDir: backend
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    plan: free
     envVars:
       - key: PYTHON_VERSION
         value: 3.11.9
@@ -20,5 +21,18 @@ services:
         value: "65.0"
       - key: DISEASE_CONFIDENCE_THRESHOLD
         value: "50.0"
+      # ── Gemini AI Configuration ───────────────────────────────────────────
+      # CONFIRMED WORKING: gemini-flash-lite-latest has 1.9-7s response time
+      # DO NOT change to gemini-flash-latest — it causes 148s hangs / TCP errors
+      - key: GEMINI_MODEL
+        value: gemini-flash-lite-latest
+      - key: GEMINI_API_KEY
+        sync: false   # Set via Render Dashboard → Environment → GEMINI_API_KEY
+      # ── Supabase Configuration (set in Render Dashboard) ─────────────────
+      # - key: SUPABASE_URL
+      #   sync: false   # Set via Dashboard: https://your-project.supabase.co
+      # - key: SUPABASE_SERVICE_ROLE_KEY
+      #   sync: false   # Service Role key (NOT anon key) — backend only
     healthCheckPath: /health
-
+    # Render free tier has cold start (~30s). Health check allows 60s startup.
+    autoDeploy: true

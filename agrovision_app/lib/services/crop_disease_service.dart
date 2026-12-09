@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../core/constants/api_config.dart';
+import '../core/l10n/agricultural_localizations.dart';
 
 class CropDiseaseResult {
   final bool success;
@@ -19,6 +19,7 @@ class CropDiseaseResult {
   final String precautions;
   final String response;
   final String language;
+  final String? source;
   final String? errorCode;
   final String? errorMessage;
 
@@ -36,6 +37,7 @@ class CropDiseaseResult {
     this.precautions = '',
     this.response = '',
     this.language = 'en',
+    this.source,
     this.errorCode,
     this.errorMessage,
   });
@@ -55,6 +57,7 @@ class CropDiseaseResult {
       precautions: json['precautions'] as String? ?? '',
       response: json['response'] as String? ?? '',
       language: json['language'] as String? ?? 'en',
+      source: json['source'] as String?,
       errorCode: json['error_code'] as String?,
       errorMessage: json['message'] as String?,
     );
@@ -76,11 +79,24 @@ class CropDiseaseService {
   factory CropDiseaseService() => _instance;
   CropDiseaseService._internal();
 
-  static const Duration _timeout = Duration(seconds: 60);
+  static const Duration _timeout = Duration(seconds: 45);
 
   List<String> get _candidateUrls {
     final configured = ApiConfig.baseUrl;
-    final list = <String>[configured];
+    final list = <String>[];
+    if (configured.isNotEmpty) {
+      list.add(configured);
+    }
+    final devUrl = ApiConfig.developmentBaseUrl;
+    if (devUrl.isNotEmpty && !list.contains(devUrl)) {
+      list.add(devUrl);
+    }
+    if (!list.contains('http://10.190.74.46:8000')) {
+      list.add('http://10.190.74.46:8000');
+    }
+    if (!list.contains('http://10.14.51.46:8000')) {
+      list.add('http://10.14.51.46:8000');
+    }
     if (!ApiConfig.isProduction) {
       if (!list.contains('http://10.0.2.2:8000')) {
         list.add('http://10.0.2.2:8000');
@@ -88,6 +104,9 @@ class CropDiseaseService {
       if (!list.contains('http://localhost:8000')) {
         list.add('http://localhost:8000');
       }
+    }
+    if (!list.contains(ApiConfig.productionBaseUrl)) {
+      list.add(ApiConfig.productionBaseUrl);
     }
     return list;
   }
@@ -97,12 +116,17 @@ class CropDiseaseService {
     required String disease,
     required String language,
   }) async {
+    final cleanCrop = crop.trim();
+    final cleanDisease = disease.trim();
+    final cleanLang = language.trim();
+
     final body = {
-      'crop': crop.trim(),
-      'disease': disease.trim(),
-      'language': language.trim(),
+      'crop': cleanCrop,
+      'disease': cleanDisease,
+      'language': cleanLang,
     };
 
+    // Try cloud / local API first
     for (final base in _candidateUrls) {
       final uri = Uri.parse('$base/api/ai/crop-disease');
       debugPrint('[CropDiseaseService] Requesting $uri');
@@ -120,38 +144,69 @@ class CropDiseaseService {
             .timeout(_timeout);
 
         debugPrint('[CropDiseaseService] Response status: ${response.statusCode}');
-        final data = _parseJson(response.body);
 
-        if (response.statusCode == 200 && data['success'] == true) {
-          return CropDiseaseResult.fromJson(data);
+        if (response.statusCode == 200) {
+          final parsed = _parseJson(response.body);
+          if (parsed.isNotEmpty) {
+            return CropDiseaseResult.fromJson(parsed);
+          }
         }
 
-        // Retry fallback if server gave 502/503 (Render waking up)
+        // Retry next URL if 502/503 (Render cold start)
         if (response.statusCode >= 500 &&
             _candidateUrls.length > 1 &&
             base != _candidateUrls.last) {
           continue;
         }
-
-        final code = data['error_code'] as String? ?? 'SERVER_ERROR';
-        final msg = data['message'] as String? ?? 'Failed to generate recommendation. Please try again.';
-        return CropDiseaseResult.error(code, msg);
-
-      } on SocketException catch (e) {
-        debugPrint('[CropDiseaseService] SocketException: $e');
-        if (base != _candidateUrls.last) continue;
-        return CropDiseaseResult.error('NETWORK_ERROR', 'Cannot reach AI server. Please check your internet connection.');
-      } on TimeoutException {
-        if (base != _candidateUrls.last) continue;
-        return CropDiseaseResult.error('TIMEOUT', 'Request timed out. Please try again.');
       } catch (e) {
-        debugPrint('[CropDiseaseService] Error: $e');
+        debugPrint('[CropDiseaseService] Network issue on $base: $e');
         if (base != _candidateUrls.last) continue;
-        return CropDiseaseResult.error('SERVER_ERROR', 'An unexpected error occurred. Please try again.');
       }
     }
 
-    return CropDiseaseResult.error('NETWORK_ERROR', 'Could not connect to AgroVision AI server.');
+    // ── Resilient On-Device Agricultural Fallback ──────────────────────────────
+    // If backend is waking up or offline, retrieve directly from on-device dataset
+    final offlineRes = _getOfflineFallback(cleanCrop, cleanDisease, cleanLang);
+    if (offlineRes.success) {
+      return offlineRes;
+    }
+
+    return CropDiseaseResult.error(
+      'NOT_FOUND',
+      'Recommendation is currently unavailable for this crop and disease.',
+    );
+  }
+
+  CropDiseaseResult _getOfflineFallback(String crop, String disease, String lang) {
+    try {
+      final rec = AgriculturalLocalizations.getLocalizedRecommendation(crop, disease, null, lang);
+      if (rec != null) {
+        final fert = rec.fertilizerSection;
+        final fertStr = fert != null
+            ? '${fert.name} (${fert.dosage ?? ''}) - ${fert.applicationMethod ?? ''}'
+            : (rec.productName ?? '');
+        return CropDiseaseResult(
+          success: true,
+          crop: crop,
+          disease: disease,
+          overview: rec.purpose ?? 'Care recommendation for $crop affected by $disease.',
+          symptoms: 'Identified symptoms of $disease on $crop leaf and foliage.',
+          treatment: '${rec.productName ?? ''} (${rec.activeIngredient ?? ''}) - ${rec.formulation ?? ''}. ${rec.organicAlternative != null ? "Organic: ${rec.organicAlternative!}" : ""}',
+          fertilizer: fertStr,
+          dosage: rec.dosage ?? fert?.dosage ?? 'Apply according to package label.',
+          timing: rec.applicationTiming ?? fert?.growthStage ?? 'Apply upon first symptom appearance.',
+          prevention: rec.prevention ?? 'Maintain proper sanitation and crop rotation.',
+          precautions: rec.precautions ?? rec.safetyNotes ?? 'Wear protective gloves and apply in cool hours of the day.',
+          language: lang,
+        );
+      }
+    } catch (e) {
+      debugPrint('[CropDiseaseService] Offline fallback lookup error: $e');
+    }
+    return CropDiseaseResult.error(
+      'NOT_FOUND',
+      'Recommendation is currently unavailable for this crop and disease.',
+    );
   }
 
   Map<String, dynamic> _parseJson(String body) {

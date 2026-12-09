@@ -26,7 +26,7 @@ export function CropDiseaseCard({ prediction, imageDataUrl }: CropDiseaseCardPro
         <div className="lg:col-span-5 relative bg-slate-950 min-h-[260px] sm:min-h-[320px] lg:min-h-full overflow-hidden group">
           <img
             src={imageDataUrl}
-            alt="Analyzed crop leaf"
+            alt={translatedCrop || t('leaf_sample_analysis')}
             className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/20 to-transparent lg:bg-gradient-to-r lg:from-transparent lg:to-slate-950/50" />
@@ -40,8 +40,8 @@ export function CropDiseaseCard({ prediction, imageDataUrl }: CropDiseaseCardPro
           </div>
 
           <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between text-white/80 text-[11px] font-semibold bg-black/40 backdrop-blur-sm px-3.5 py-1.5 rounded-2xl border border-white/10">
-            <span>Leaf Sample Analysis</span>
-            <span className="text-emerald-400 font-bold">✓ High Resolution</span>
+            <span>{t('leaf_sample_analysis')}</span>
+            <span className="text-emerald-400 font-bold">✓ {t('high_resolution')}</span>
           </div>
         </div>
 

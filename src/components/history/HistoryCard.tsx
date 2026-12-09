@@ -14,23 +14,8 @@ const SEVERITY_BG: Record<string, { bg: string; text: string; border: string }> 
   None:   { bg: 'bg-emerald-50 dark:bg-emerald-950/60', text: 'text-emerald-700 dark:text-emerald-300', border: 'border-emerald-200 dark:border-emerald-800' },
 };
 
-function formatDate(isoString: string): string {
-  try {
-    const d = new Date(isoString);
-    return d.toLocaleDateString(undefined, {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  } catch {
-    return isoString;
-  }
-}
-
 export function HistoryCard({ entry, index }: HistoryCardProps) {
-  const { t, translateCrop, translateDisease, translateSeverity } = useLanguage();
+  const { t, translateCrop, translateDisease, translateSeverity, formatDate } = useLanguage();
   const severityStyle = SEVERITY_BG[entry.severity] ?? SEVERITY_BG.Medium;
   const isHealthy = entry.disease_name.toLowerCase() === 'healthy';
 

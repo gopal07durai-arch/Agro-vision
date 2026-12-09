@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "homepage": "https://github.com/NitharsanaMuthukumarasamy/farmer-ai-chatbot.git",
+  "homepage": "https://gopal07durai-arch.github.io/Agro-vision/",
   "scripts": {
     "dev": "vite",
     "backend": "cd backend && python main.py",
@@ -11,6 +11,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.app.json",
+    "test:i18n": "python scripts/validate_i18n.py",
     "predeploy": "npm run build",
     "deploy": "gh-pages -d dist"
   },

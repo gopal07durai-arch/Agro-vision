@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Sprout, Moon, Sun, ChevronLeft, History, Wifi, WifiOff, Menu, X, Info, Camera, Home } from 'lucide-react';
+import { Sprout, Moon, Sun, ChevronLeft, History, Wifi, WifiOff, Menu, X, Info, Camera, Home, Bot } from 'lucide-react';
 import { Translator } from '../Translator';
 import { useLanguage } from '../../i18n';
 
@@ -9,6 +9,7 @@ interface HeaderProps {
   showBack?: boolean;
   onBack?: () => void;
   onHistory?: () => void;
+  onChat?: () => void;
   onHome?: () => void;
   onScan?: () => void;
   onAbout?: () => void;
@@ -23,6 +24,7 @@ export function Header({
   showBack,
   onBack,
   onHistory,
+  onChat,
   onHome,
   onScan,
   onAbout,
@@ -73,7 +75,7 @@ export function Header({
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate hidden sm:block mt-0.5">
-                  {subtitle ?? 'Smart Crop Disease Detection Platform'}
+                  {subtitle ?? t('app_subtitle')}
                 </p>
               </div>
             </button>
@@ -105,6 +107,19 @@ export function Header({
             >
               <Camera size={14} className="flex-shrink-0" />
               <span className="whitespace-nowrap">{t('nav_scan')}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onChat}
+              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                currentView === 'chat'
+                  ? 'bg-white dark:bg-slate-900 text-emerald-600 dark:text-emerald-400 shadow-soft-sm'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <Bot size={14} className="flex-shrink-0 text-emerald-500" />
+              <span className="whitespace-nowrap">{t('nav_chat')}</span>
             </button>
 
             <button
@@ -178,7 +193,7 @@ export function Header({
               type="button"
               onClick={() => setMobileMenuOpen(o => !o)}
               className="md:hidden p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700/80 transition-colors"
-              aria-label="Toggle navigation menu"
+              aria-label={t('a11y_toggle_menu')}
             >
               {mobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
             </button>
@@ -206,6 +221,15 @@ export function Header({
           >
             <Camera size={16} className="text-emerald-500 flex-shrink-0" />
             <span className="break-words leading-relaxed">{t('nav_scan')}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleNav(onChat)}
+            className="w-full min-h-[44px] flex items-center gap-3 p-3 rounded-xl text-left text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+          >
+            <Bot size={16} className="text-emerald-500 flex-shrink-0" />
+            <span className="break-words leading-relaxed">{t('nav_chat')}</span>
           </button>
 
           <button

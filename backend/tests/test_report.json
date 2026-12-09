@@ -1,0 +1,199 @@
+{
+  "chatbot": {
+    "1. Greeting 'Hi'": {
+      "status": "PASS",
+      "details": "Hello! Welcome to AgroVision AI. I am your smart, versatile conversational assistant.   Whether you "
+    },
+    "2. Greeting 'Hello'": {
+      "status": "PASS",
+      "details": "Hello! Welcome to AgroVision AI. I am your smart, versatile conversational assistant.   Whether you "
+    },
+    "3. Informal Greeting 'Hlo'": {
+      "status": "PASS",
+      "details": "Hello! Welcome to AgroVision AI. How can I help you today? Whether you have questions about farming "
+    },
+    "4. Farewell 'Bye'": {
+      "status": "PASS",
+      "details": "Goodbye! Have a wonderful day ahead. If you ever need help with farming, coding, science, or anythin"
+    },
+    "5. Farewell 'Byee'": {
+      "status": "PASS",
+      "details": "Goodbye! 👋   If you ever need help with farming, coding, science, or anything else, feel free to rea"
+    },
+    "6. Introduction 'I am Gopal'": {
+      "status": "PASS",
+      "details": "Hello Gopal! It's a pleasure to meet you.   How can I help you today? Whether you have questions abo"
+    },
+    "7. Identity 'What is your name?'": {
+      "status": "PASS",
+      "details": "I am **AgroVision AI**, your intelligent and versatile conversational assistant.   Whether you need "
+    },
+    "8. Science 'Explain photosynthesis'": {
+      "status": "PASS",
+      "details": "**Photosynthesis** is the vital biological process by which green plants, algae, and some bacteria c"
+    },
+    "9. Computer Science 'What is machine learning?'": {
+      "status": "PASS",
+      "details": "**Machine Learning (ML)** is a subset of **Artificial Intelligence (AI)** that focuses on building s"
+    },
+    "10. Programming 'Explain Java inheritance'": {
+      "status": "PASS",
+      "details": "**Java Inheritance** is one of the core pillars of Object-Oriented Programming (OOP). It is a mechan"
+    },
+    "11. Code Generation 'Write a simple Java program'": {
+      "status": "PASS",
+      "details": "Here is a simple and classic **Hello, World!** program in Java, along with a quick explanation of ho"
+    },
+    "12. Concept Comparison 'AI vs ML'": {
+      "status": "PASS",
+      "details": "Hello! That is a classic and fundamental question in the world of technology.   To put it simply: **"
+    },
+    "13. Agriculture 'How do I grow tomatoes?'": {
+      "status": "PASS",
+      "details": "Growing tomatoes is a rewarding and relatively easy gardening project, whether you have a large back"
+    },
+    "14. Plant Pathology 'Wheat Leaf Rust'": {
+      "status": "PASS",
+      "details": "**Leaf rust in wheat** is a destructive fungal disease that affects wheat crops worldwide, significa"
+    },
+    "15. Soil Science 'Improve soil fertility'": {
+      "status": "PASS",
+      "details": "Improving soil fertility is one of the most important steps you can take for sustainable, high-yield"
+    },
+    "16. Fertilizer Inquiry (Clarification Request)": {
+      "status": "PASS",
+      "details": "Hello! I'd be happy to help you figure out the best fertilizer for your farm or garden, but to give "
+    },
+    "17. Multi-Turn Context Follow-Up": {
+      "status": "PASS",
+      "details": "Tomatoes are susceptible to several diseases depending on weather conditions, soil, and the growth s"
+    },
+    "18. Scan Context Recognition": {
+      "status": "PASS",
+      "details": "Hello! Based on the results from our advanced AgroVision AI diagnostic scan, your **Wheat** crop is "
+    },
+    "19. Empty Message Validation": {
+      "status": "PASS",
+      "details": "Correctly rejected with ValueError: 1 validation error for ChatRequest\nmessage\n  Value error, Message cannot be empty [type=value_error, input_value='   ', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error"
+    },
+    "20. Long Message Handling (800+ chars)": {
+      "status": "PASS",
+      "details": "Hello! It looks like you're managing a diverse farm in Coimbatore with paddy, sugarcane, and tomatoe"
+    },
+    "21. Regional Language (Tamil) Support": {
+      "status": "PASS",
+      "details": "வணக்கம்! விவசாயி தோழரே, உங்களைச் சந்திப்பதில் மகிழ்ச்சி. நான் **AgroVision AI**, உங்கள் விவசாய மற்று"
+    },
+    "22. Honest Failure Reporting (HTTP 503)": {
+      "status": "PASS",
+      "details": "Status 503, error_code=AI_SERVICE_UNAVAILABLE"
+    }
+  },
+  "models": {
+    "Blackgram Leaf Inference (5 images)": {
+      "status": "PASS",
+      "details": "5/5 crop match | 5/5 valid diseases | avg latency: 90.6ms"
+    },
+    "Cotton Leaf Inference (5 images)": {
+      "status": "PASS",
+      "details": "4/5 crop match | 5/5 valid diseases | avg latency: 119.8ms"
+    },
+    "Eggplant Leaf Inference (5 images)": {
+      "status": "PASS",
+      "details": "5/5 crop match | 5/5 valid diseases | avg latency: 75.6ms"
+    },
+    "Groundnut Leaf Inference (5 images)": {
+      "status": "PASS",
+      "details": "5/5 crop match | 5/5 valid diseases | avg latency: 41.0ms"
+    },
+    "Paddy Leaf Inference (5 images)": {
+      "status": "PASS",
+      "details": "5/5 crop match | 5/5 valid diseases | avg latency: 77.4ms"
+    },
+    "Sugarcane Leaf Inference (5 images)": {
+      "status": "PASS",
+      "details": "5/5 crop match | 5/5 valid diseases | avg latency: 69.2ms"
+    },
+    "Sunflower Leaf Inference (5 images)": {
+      "status": "PASS",
+      "details": "3/5 crop match | 5/5 valid diseases | avg latency: 67.6ms"
+    },
+    "Tomato Leaf Inference (5 images)": {
+      "status": "PASS",
+      "details": "4/5 crop match | 5/5 valid diseases | avg latency: 44.4ms"
+    },
+    "Turmeric Leaf Inference (5 images)": {
+      "status": "PASS",
+      "details": "5/5 crop match | 5/5 valid diseases | avg latency: 97.4ms"
+    },
+    "Wheat Leaf Inference (5 images)": {
+      "status": "PASS",
+      "details": "4/5 crop match | 4/5 valid diseases | avg latency: 141.6ms"
+    }
+  },
+  "validation": {
+    "Blank White Image Rejection": {
+      "status": "PASS",
+      "details": "Rejected as LOW_IMAGE_QUALITY: The image is overexposed/blank. Please capture a clear leaf image."
+    },
+    "Random Noise Rejection": {
+      "status": "PASS",
+      "details": "Rejected as NOT_LEAF: Please upload a clear image of a supported crop leaf, not a poster, vehicle, or artificial object."
+    },
+    "Low Resolution (<60x60) Rejection": {
+      "status": "PASS",
+      "details": "Rejected as LOW_IMAGE_QUALITY: Image resolution is too low. Please upload a clearer photo."
+    }
+  },
+  "recommendations": {
+    "Tomato - Early Blight": {
+      "status": "PASS",
+      "details": "Product: Trichoderma viride | Dosage: 2.5 kg/acre | Source: Tamil Nadu Agricultural University (TNAU) Crop Protection Guide"
+    },
+    "Tomato - Late Blight": {
+      "status": "PASS",
+      "details": "Product: Pseudomonas fluorescens | Dosage: 2.5 kg/acre in 200L water | Source: ICAR-IIHR Tomato Disease Management Guide"
+    },
+    "Wheat - Leaf Rust": {
+      "status": "PASS",
+      "details": "Product: Propiconazole 25EC | Dosage: 1 ml/L | Source: ICAR-IIWBR Wheat Rust Management"
+    },
+    "Wheat - Loose Smut": {
+      "status": "PASS",
+      "details": "Product: Carboxin 75WP | Dosage: 2.5 g/kg seed | Source: ICAR-IIWBR Wheat Seed Treatment Guide"
+    },
+    "Paddy - Leaf Blast": {
+      "status": "PASS",
+      "details": "Product: Tricyclazole 75WP | Dosage: 0.6 g/L | Source: ICAR-NRRI Paddy Blast Management Guide"
+    },
+    "Paddy - Brown Spot": {
+      "status": "PASS",
+      "details": "Product: Propiconazole 25EC | Dosage: 1 ml/L | Source: TNAU Paddy Disease Management"
+    },
+    "Cotton - Bacterial Blight": {
+      "status": "PASS",
+      "details": "Product: Copper hydroxide 53.8 DF | Dosage: 2 g/L | Source: TNAU Cotton Disease Management"
+    },
+    "Groundnut - Leaf Spot": {
+      "status": "PASS",
+      "details": "Product: Mancozeb 75WP | Dosage: 2.5 g/L | Source: TNAU Groundnut Disease Management"
+    },
+    "Sugarcane - Red Rot": {
+      "status": "PASS",
+      "details": "Product: Trichoderma viride | Dosage: 2 kg/acre in 200L water | Source: TNAU Sugarcane Disease Management"
+    },
+    "Eggplant - Leaf Spot": {
+      "status": "PASS",
+      "details": "Product: Mancozeb 75WP | Dosage: 2.5 g/L | Source: TNAU Eggplant Disease Management"
+    },
+    "Turmeric - Leaf Blotch": {
+      "status": "PASS",
+      "details": "Product: Mancozeb 75WP | Dosage: 2.5 g/L | Source: TNAU Turmeric Disease Management"
+    }
+  },
+  "summary": {
+    "pass": 46,
+    "fail": 0,
+    "total": 46
+  }
+}

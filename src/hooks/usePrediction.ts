@@ -111,8 +111,17 @@ export function usePrediction(sessionId: string) {
 
       setProgress('predicting', 64, 'step_predicting');
 
+      // Language code lookup
+      const langCodeMap: Record<string, string> = {
+        English: 'en',
+        Tamil: 'ta',
+        Hindi: 'hi',
+        Malayalam: 'ml',
+      };
+      const langCode = langCodeMap[targetLanguageName] || 'en';
+
       // Step 5 — Fertilizer lookup from local DB
-      const fertilizers = getFertilizerRecommendations(prediction.crop, prediction.disease);
+      const fertilizers = getFertilizerRecommendations(prediction.crop, prediction.disease, langCode);
 
       // Step 6 — Gemini disease explanation in target language
       setProgress('explaining', 76, 'step_explaining');
@@ -138,14 +147,26 @@ export function usePrediction(sessionId: string) {
       });
 
     } catch (err) {
-      // Map errors: PredictionError carries i18n keys or server messages
+      // Map errors: PredictionError carries i18n keys or server error types
       let message   = 'err_unexpected';
       let errorType = 'UNKNOWN';
 
       if (err instanceof PredictionError) {
-        // Server messages from backend start with uppercase (real text)
-        // i18n keys start with 'err_' or are validation keys
-        message   = err.message;
+        const errorKeyMap: Record<string, string> = {
+          NOT_LEAF: 'errors_NOT_LEAF',
+          LOW_IMAGE_QUALITY: 'errors_LOW_IMAGE_QUALITY',
+          LOW_CROP_CONFIDENCE: 'errors_LOW_CROP_CONFIDENCE',
+          LOW_DISEASE_CONFIDENCE: 'errors_LOW_DISEASE_CONFIDENCE',
+          UNSUPPORTED_CROP: 'errors_UNSUPPORTED_CROP',
+          INVALID_IMAGE: 'errors_INVALID_IMAGE',
+          TIMEOUT: 'errors_TIMEOUT',
+          BACKEND_STARTING: 'errors_BACKEND_STARTING',
+          MODEL_UNAVAILABLE: 'errors_MODEL_UNAVAILABLE',
+          SERVER_ERROR: 'errors_SERVER_ERROR',
+          PREDICTION_FAILED: 'errors_PREDICTION_FAILED',
+          NETWORK_ERROR: 'errors_NETWORK_ERROR',
+        };
+        message = (err.errorType && errorKeyMap[err.errorType]) ? errorKeyMap[err.errorType] : (err.message || 'err_unexpected');
         errorType = err.errorType ?? 'UNKNOWN';
       }
 

@@ -466,7 +466,7 @@ class _HomeTab extends StatelessWidget {
               future: ScanLimitService().getGuestScanCount(),
               builder: (ctx, snapshot) {
                 final count = snapshot.data ?? 0;
-                final limit = ScanLimitService.guestMonthlyLimit;
+                const limit = ScanLimitService.guestMonthlyLimit;
                 return Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(

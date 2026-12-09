@@ -63,10 +63,10 @@ export function dataUrlToBlob(dataUrl: string): Blob {
 export function validateImageFile(file: File): string | null {
   const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/jpg'];
   if (!allowedTypes.includes(file.type)) {
-    return 'Please upload a JPEG, PNG, or WebP image.';
+    return 'err_unsupported_type';
   }
   if (file.size > 10 * 1024 * 1024) {
-    return 'Image size must be less than 10MB.';
+    return 'err_too_large';
   }
   return null;
 }

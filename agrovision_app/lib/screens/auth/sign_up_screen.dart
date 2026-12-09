@@ -1,10 +1,12 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/l10n/app_localizations.dart';
 import '../../services/auth_service.dart';
 import '../home/home_screen.dart';
 import 'sign_in_screen.dart';
+import 'widgets/social_login_button.dart';
+import 'widgets/auth_diagnostic_dialog.dart';
 
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({super.key});
@@ -22,7 +24,13 @@ class _SignUpScreenState extends State<SignUpScreen> {
   bool _obscurePass = true;
   bool _obscureConfirm = true;
   bool _isLoading = false;
+  bool _isGoogleLoading = false;
+  bool _isFacebookLoading = false;
+  bool _isResending = false;
   String? _errorMsg;
+  bool _isNetworkError = false;
+
+  bool get _isAnyLoading => _isLoading || _isGoogleLoading || _isFacebookLoading;
 
   @override
   void dispose() {
@@ -34,15 +42,15 @@ class _SignUpScreenState extends State<SignUpScreen> {
   }
 
   Future<void> _signUp() async {
-    // 1. Validate Form locally
+    // 1. Form validation
     if (!_formKey.currentState!.validate()) return;
-    
-    // Clear keyboard
+
     FocusScope.of(context).unfocus();
 
     setState(() {
       _isLoading = true;
       _errorMsg = null;
+      _isNetworkError = false;
     });
 
     final name = _nameCtrl.text.trim();
@@ -74,7 +82,76 @@ class _SignUpScreenState extends State<SignUpScreen> {
         );
       }
     } else {
-      setState(() => _errorMsg = result.error ?? 'Registration failed. Please check your details.');
+      final err = result.error ?? 'Registration failed. Please check your details.';
+      final isNet = err.toLowerCase().contains('connect') ||
+          err.toLowerCase().contains('network') ||
+          err.toLowerCase().contains('server');
+      setState(() {
+        _errorMsg = err;
+        _isNetworkError = isNet;
+      });
+    }
+  }
+
+  Future<void> _signUpWithGoogle() async {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _isGoogleLoading = true;
+      _errorMsg = null;
+      _isNetworkError = false;
+    });
+
+    final result = await AuthService().signInWithGoogle();
+
+    if (!mounted) return;
+    setState(() => _isGoogleLoading = false);
+
+    if (result.isSuccess) {
+      if (result.message != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(result.message!),
+            backgroundColor: AppTheme.emeraldGreen,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } else if (!result.isCancelled) {
+      setState(() {
+        _errorMsg = result.error;
+        _isNetworkError = (result.error ?? '').toLowerCase().contains('connect');
+      });
+    }
+  }
+
+  Future<void> _signUpWithFacebook() async {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _isFacebookLoading = true;
+      _errorMsg = null;
+      _isNetworkError = false;
+    });
+
+    final result = await AuthService().signInWithFacebook();
+
+    if (!mounted) return;
+    setState(() => _isFacebookLoading = false);
+
+    if (result.isSuccess) {
+      if (result.message != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(result.message!),
+            backgroundColor: AppTheme.emeraldGreen,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } else if (!result.isCancelled) {
+      setState(() {
+        _errorMsg = result.error;
+        _isNetworkError = (result.error ?? '').toLowerCase().contains('connect');
+      });
     }
   }
 
@@ -82,57 +159,151 @@ class _SignUpScreenState extends State<SignUpScreen> {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        contentPadding: const EdgeInsets.all(28),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                color: AppTheme.emeraldGreen.withOpacity(0.12),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: const Icon(Icons.mark_email_read_rounded, size: 36, color: AppTheme.emeraldGreen),
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              'Verify Your Email',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.w800, fontSize: 20),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'We have sent a verification link to:\n$email\n\nPlease check your inbox and click the verification link to activate your AgroVision AI account.',
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontFamily: 'Poppins', fontSize: 13, height: 1.5, color: Color(0xFF64748B)),
-            ),
-            const SizedBox(height: 24),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () {
-                  Navigator.of(ctx).pop();
-                  Navigator.of(context).pushReplacement(
-                    MaterialPageRoute(builder: (_) => const SignInScreen()),
-                  );
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.emeraldGreen,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  textStyle: const TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.w700),
+      builder: (ctx) => StatefulBuilder(
+        builder: (dialogCtx, setDialogState) {
+          final l10n = AppLocalizations.of(context);
+          return AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+            contentPadding: const EdgeInsets.all(28),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    color: AppTheme.emeraldGreen.withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Icon(
+                    Icons.mark_email_read_rounded,
+                    size: 36,
+                    color: AppTheme.emeraldGreen,
+                  ),
                 ),
-                child: const Text('Proceed to Sign In'),
-              ),
+                const SizedBox(height: 20),
+                const Text(
+                  'Verify Your Email',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: 'Poppins',
+                    fontWeight: FontWeight.w800,
+                    fontSize: 20,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'We have sent a verification link to:\n$email\n\nPlease check your inbox and click the link to activate your AgroVision AI account.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 13,
+                    height: 1.5,
+                    color: Color(0xFF64748B),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                // Resend verification link button
+                TextButton.icon(
+                  onPressed: _isResending
+                      ? null
+                      : () async {
+                          setDialogState(() => _isResending = true);
+                          final res = await AuthService().resendVerificationEmail(email);
+                          setDialogState(() => _isResending = false);
+                          if (ctx.mounted) {
+                            ScaffoldMessenger.of(ctx).showSnackBar(
+                              SnackBar(
+                                content: Text(res.isSuccess
+                                    ? l10n.verificationEmailResent
+                                    : (res.error ?? 'Failed to resend')),
+                                backgroundColor:
+                                    res.isSuccess ? AppTheme.emeraldGreen : const Color(0xFFEF4444),
+                                behavior: SnackBarBehavior.floating,
+                              ),
+                            );
+                          }
+                        },
+                  icon: _isResending
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.emeraldGreen),
+                        )
+                      : const Icon(Icons.send_rounded, size: 14, color: AppTheme.emeraldGreen),
+                  label: Text(
+                    l10n.resendVerification,
+                    style: const TextStyle(
+                      fontFamily: 'Poppins',
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.emeraldGreen,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: () {
+                      Navigator.of(ctx).pop();
+                      Navigator.of(context).pushReplacement(
+                        MaterialPageRoute(builder: (_) => const SignInScreen()),
+                      );
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.emeraldGreen,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      textStyle: const TextStyle(
+                        fontFamily: 'Poppins',
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    child: const Text('Proceed to Sign In'),
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
+          );
+        },
       ),
     );
+  }
+
+  void _continueAsGuest() {
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (_) => const HomeScreen()),
+    );
+  }
+
+  Widget _buildGuestOption(AppLocalizations l10n) {
+    return Column(
+      children: [
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: _isAnyLoading ? null : _continueAsGuest,
+            icon: const Icon(Icons.person_outline_rounded, color: Colors.white70),
+            label: Text(
+              l10n.continueAsGuest,
+              style: const TextStyle(
+                fontFamily: 'Poppins',
+                fontWeight: FontWeight.w600,
+                color: Colors.white,
+                fontSize: 14,
+              ),
+            ),
+            style: OutlinedButton.styleFrom(
+              side: const BorderSide(color: Colors.white38),
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            ),
+          ),
+        ),
+      ],
+    ).animate().fadeIn(delay: 400.ms);
   }
 
   @override
@@ -149,8 +320,10 @@ class _SignUpScreenState extends State<SignUpScreen> {
               child: Column(
                 children: [
                   _buildHeader(),
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 24),
                   _buildCard(isDark, l10n),
+                  const SizedBox(height: 20),
+                  _buildGuestOption(l10n),
                 ],
               ),
             ),
@@ -176,12 +349,21 @@ class _SignUpScreenState extends State<SignUpScreen> {
         const SizedBox(height: 12),
         const Text(
           'Join AgroVision AI',
-          style: TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.w800, fontSize: 22, color: Colors.white),
+          style: TextStyle(
+            fontFamily: 'Poppins',
+            fontWeight: FontWeight.w800,
+            fontSize: 22,
+            color: Colors.white,
+          ),
         ).animate().fadeIn(delay: 200.ms),
         const SizedBox(height: 4),
         Text(
           'Create your farmer account',
-          style: TextStyle(fontFamily: 'Poppins', fontSize: 12, color: Colors.white.withOpacity(0.7)),
+          style: TextStyle(
+            fontFamily: 'Poppins',
+            fontSize: 12,
+            color: Colors.white.withOpacity(0.7),
+          ),
         ).animate().fadeIn(delay: 300.ms),
       ],
     );
@@ -206,13 +388,24 @@ class _SignUpScreenState extends State<SignUpScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(l10n.createAccount, style: const TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.w800, fontSize: 20)),
+            Text(
+              l10n.createAccount,
+              style: const TextStyle(
+                fontFamily: 'Poppins',
+                fontWeight: FontWeight.w800,
+                fontSize: 20,
+              ),
+            ),
             const SizedBox(height: 4),
             Text(
               l10n.createAccountSubtitle,
-              style: TextStyle(fontFamily: 'Poppins', fontSize: 12, color: isDark ? Colors.white54 : Colors.black45),
+              style: TextStyle(
+                fontFamily: 'Poppins',
+                fontSize: 12,
+                color: isDark ? Colors.white54 : Colors.black45,
+              ),
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 20),
             _buildField(
               label: l10n.fullNameLabel,
               controller: _nameCtrl,
@@ -247,7 +440,10 @@ class _SignUpScreenState extends State<SignUpScreen> {
               obscureText: _obscurePass,
               suffix: IconButton(
                 onPressed: () => setState(() => _obscurePass = !_obscurePass),
-                icon: Icon(_obscurePass ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 20),
+                icon: Icon(
+                  _obscurePass ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                  size: 20,
+                ),
               ),
               validator: (v) {
                 if (v == null || v.isEmpty) return l10n.passwordRequired;
@@ -264,7 +460,10 @@ class _SignUpScreenState extends State<SignUpScreen> {
               obscureText: _obscureConfirm,
               suffix: IconButton(
                 onPressed: () => setState(() => _obscureConfirm = !_obscureConfirm),
-                icon: Icon(_obscureConfirm ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 20),
+                icon: Icon(
+                  _obscureConfirm ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                  size: 20,
+                ),
               ),
               validator: (v) {
                 if (v == null || v.isEmpty) return l10n.confirmPasswordRequired;
@@ -281,53 +480,162 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: const Color(0xFFFCA5A5)),
                 ),
-                child: Row(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Padding(
-                      padding: EdgeInsets.only(top: 2),
-                      child: Icon(Icons.error_outline_rounded, color: Color(0xFFEF4444), size: 16),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Padding(
+                          padding: EdgeInsets.only(top: 2),
+                          child: Icon(Icons.error_outline_rounded, color: Color(0xFFEF4444), size: 16),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _errorMsg!,
+                            style: const TextStyle(
+                              fontFamily: 'Poppins',
+                              fontSize: 12,
+                              height: 1.4,
+                              color: Color(0xFF991B1B),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        _errorMsg!,
-                        style: const TextStyle(fontFamily: 'Poppins', fontSize: 12, height: 1.4, color: Color(0xFF991B1B)),
+                    if (_isNetworkError) ...[
+                      const SizedBox(height: 8),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          TextButton.icon(
+                            onPressed: () => AuthDiagnosticDialog.show(context),
+                            icon: const Icon(Icons.troubleshoot_rounded, size: 14, color: Color(0xFF991B1B)),
+                            label: const Text(
+                              'Diagnose Network',
+                              style: TextStyle(
+                                fontFamily: 'Poppins',
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF991B1B),
+                              ),
+                            ),
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          TextButton.icon(
+                            onPressed: _isAnyLoading ? null : _signUp,
+                            icon: const Icon(Icons.refresh_rounded, size: 14, color: AppTheme.emeraldGreen),
+                            label: Text(
+                              l10n.networkRetry,
+                              style: const TextStyle(
+                                fontFamily: 'Poppins',
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: AppTheme.emeraldGreen,
+                              ),
+                            ),
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),
             ],
-            const SizedBox(height: 22),
+            const SizedBox(height: 20),
+            // Sign Up Submit
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: _isLoading ? null : _signUp,
+                onPressed: _isAnyLoading ? null : _signUp,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppTheme.emeraldGreen,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  textStyle: const TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.w700, fontSize: 16),
+                  textStyle: const TextStyle(
+                    fontFamily: 'Poppins',
+                    fontWeight: FontWeight.w700,
+                    fontSize: 16,
+                  ),
                 ),
                 child: _isLoading
-                    ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
+                      )
                     : Text(l10n.createAccount),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 18),
+
+            // Social Signup Divider
             Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Expanded(child: Divider(color: isDark ? Colors.white24 : Colors.black12)),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Text(
+                    l10n.orContinueWith,
+                    style: TextStyle(
+                      fontFamily: 'Poppins',
+                      fontSize: 12,
+                      color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                    ),
+                  ),
+                ),
+                Expanded(child: Divider(color: isDark ? Colors.white24 : Colors.black12)),
+              ],
+            ),
+            const SizedBox(height: 14),
+
+            // Social Buttons
+            SocialLoginButton(
+              providerType: SocialProviderType.google,
+              label: l10n.continueWithGoogle,
+              isLoading: _isGoogleLoading,
+              onPressed: _isAnyLoading ? null : _signUpWithGoogle,
+            ),
+            const SizedBox(height: 10),
+            SocialLoginButton(
+              providerType: SocialProviderType.facebook,
+              label: l10n.continueWithFacebook,
+              isLoading: _isFacebookLoading,
+              onPressed: _isAnyLoading ? null : _signUpWithFacebook,
+            ),
+
+            const SizedBox(height: 18),
+            Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(l10n.haveAccount, style: const TextStyle(fontFamily: 'Poppins', fontSize: 13)),
                 TextButton(
-                  onPressed: () => Navigator.of(context).pushReplacement(
-                    MaterialPageRoute(builder: (_) => const SignInScreen()),
-                  ),
+                  onPressed: _isAnyLoading
+                      ? null
+                      : () => Navigator.of(context).pushReplacement(
+                            MaterialPageRoute(builder: (_) => const SignInScreen()),
+                          ),
                   child: Text(
                     l10n.signIn,
-                    style: const TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.w700, color: AppTheme.emeraldGreen, fontSize: 13),
+                    style: const TextStyle(
+                      fontFamily: 'Poppins',
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.emeraldGreen,
+                      fontSize: 13,
+                    ),
                   ),
                 ),
               ],

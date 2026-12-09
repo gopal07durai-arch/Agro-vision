@@ -71,7 +71,7 @@ export function FertilizerCard({ fertilizer, index }: FertilizerCardProps) {
             <div className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 rounded-2xl p-4">
               <p className="text-[11px] text-slate-400 dark:text-slate-500 font-bold uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
                 <Clock size={13} className="text-blue-500" />
-                <span>{t('frequency')} / Timing</span>
+                <span>{t('frequency')} / {t('timing_label')}</span>
               </p>
               <p className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200">
                 {fertilizer.frequency}

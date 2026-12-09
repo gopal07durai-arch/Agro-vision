@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
 import { useGeminiChat } from '../hooks/useGeminiChat';
+import { geminiAvailable } from '../services/geminiService';
 import type { PredictionResult } from '../types';
 import { getCropIcon, getDiseaseIcon } from '../utils/diseaseUtils';
-import { Send, Sparkles } from 'lucide-react';
+import { Send, Sparkles, AlertTriangle } from 'lucide-react';
 import { useLanguage } from '../i18n';
 
 interface ChatProps {
@@ -69,6 +70,18 @@ export function Chat({ prediction }: ChatProps) {
 
   return (
     <div className="flex flex-col h-full bg-slate-50/50 dark:bg-slate-950/50">
+
+      {/* Gemini offline banner */}
+      {!geminiAvailable() && (
+        <div className="bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-800 px-4 py-2 flex-shrink-0">
+          <div className="flex items-center gap-2 max-w-3xl mx-auto">
+            <AlertTriangle size={14} className="text-amber-600 dark:text-amber-400 flex-shrink-0" />
+            <p className="text-amber-700 dark:text-amber-300 text-xs font-medium">
+              {t('chat_offline_mode')} {t('chat_offline_advice')}
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Context banner */}
       <div className="bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl border-b border-slate-200/90 dark:border-slate-800 px-4 sm:px-6 py-3 flex-shrink-0 shadow-soft-xs">

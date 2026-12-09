@@ -104,6 +104,7 @@ app.state.startup_state = startup_state
 # ─────────────────────────────────────────────
 app.include_router(predict_router, prefix="/api/v1", tags=["prediction"])
 app.include_router(chat_router, prefix="/api", tags=["chat"])
+app.include_router(chat_router, prefix="/api/v1", tags=["chat"])
 
 
 @app.get("/health", tags=["health"])

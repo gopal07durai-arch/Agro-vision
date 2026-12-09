@@ -68,7 +68,8 @@ class SupabaseService {
     final client = _client;
     if (client != null) {
       try {
-        final response = await client.from('prediction_history').insert({
+        final user = client.auth.currentUser;
+        final insertData = <String, dynamic>{
           'session_id': sessionId,
           'image_url': null,
           'crop_name': prediction.crop,
@@ -86,7 +87,16 @@ class SupabaseService {
           },
           'prediction_time_ms': prediction.predictionTimeMs,
           'created_at': now.toIso8601String(),
-        }).select('id').single();
+        };
+        if (user != null) {
+          insertData['user_id'] = user.id;
+        }
+
+        final response = await client
+            .from('prediction_history')
+            .insert(insertData)
+            .select('id')
+            .single();
 
         final remoteId = response['id']?.toString();
         if (remoteId != null && remoteId.isNotEmpty) {
@@ -95,7 +105,7 @@ class SupabaseService {
           return remoteId;
         }
       } catch (e) {
-        debugPrint('[SupabaseService] Background Supabase insert skipped: $e');
+        debugPrint('[SupabaseService] Background Supabase insert warning: $e');
       }
     }
 
@@ -113,11 +123,16 @@ class SupabaseService {
     final client = _client;
     if (client != null) {
       try {
-        final data = await client
-            .from('prediction_history')
-            .select(
-                'id, session_id, crop_name, disease_name, crop_confidence, disease_confidence, confidence, severity, fertilizer_name, recommendation, created_at, user_rating')
-            .eq('session_id', sessionId)
+        final user = client.auth.currentUser;
+        dynamic query = client.from('prediction_history').select(
+            'id, session_id, crop_name, disease_name, crop_confidence, disease_confidence, confidence, severity, fertilizer_name, recommendation, created_at, user_rating');
+        if (user != null) {
+          query = query.eq('user_id', user.id);
+        } else {
+          query = query.eq('session_id', sessionId);
+        }
+
+        final data = await query
             .order('created_at', ascending: false)
             .limit(limit);
 
@@ -132,7 +147,7 @@ class SupabaseService {
           return merged;
         }
       } catch (e) {
-        debugPrint('[SupabaseService] Supabase fetch error, using local cache: $e');
+        debugPrint('[SupabaseService] Supabase fetch warning, using local cache: $e');
       }
     }
 

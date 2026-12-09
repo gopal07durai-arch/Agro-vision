@@ -1894,6 +1894,29 @@ async def predict_disease(request: Request, file: UploadFile = File(...)):
     crop_conf    = result.get("crop_confidence", 0.0)
     disease_conf = result.get("disease_confidence", 0.0)
 
+    # ── Stage 4b: Margin Guard — Reject Ambiguous Crop Predictions ─────────────
+    # When top-1 and top-2 crop predictions are too close, the result is unreliable.
+    if result.get("_low_margin", False):
+        crop_margin = result.get("crop_margin", 0.0)
+        logger.warning(
+            f"[Predict] Low crop margin rejected: {crop} ({crop_conf:.1f}%) "
+            f"margin={crop_margin:.1f}% < threshold"
+        )
+        return JSONResponse(
+            status_code=422,
+            content={
+                "success":        False,
+                "valid_leaf":     True,
+                "supported_crop": False,
+                "error_type":     "LOW_CROP_CONFIDENCE",
+                "message":        (
+                    "The crop could not be identified with confidence — "
+                    "the image appears ambiguous between two crops. "
+                    "Please upload a clearer, unobstructed photo of a single leaf."
+                ),
+            }
+        )
+
     # ── Stage 5: Supported Crop Validation ───────────────────────────────────
     if crop not in CROP_MODEL_CONFIG and crop not in SUPPORTED_CROPS:
         logger.warning(

@@ -1,5 +1,5 @@
 const GEMINI_API_KEY = (import.meta.env.VITE_GEMINI_API_KEY || "").trim();
-const DEFAULT_MODEL = "gemini-2.0-flash";
+const DEFAULT_MODEL = "gemini-flash-lite-latest";
 
 export interface ChatMessage {
   role: "system" | "user" | "assistant";

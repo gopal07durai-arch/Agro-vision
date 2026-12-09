@@ -110,7 +110,7 @@ export function HistoryPage({ sessionId, onBack }: HistoryPageProps) {
             onClick={load}
             disabled={loading}
             className="p-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 hover:border-emerald-300 dark:hover:border-emerald-700 transition-all shadow-soft-sm disabled:opacity-50 active:scale-95"
-            aria-label="Refresh history"
+            aria-label={t('a11y_refresh_history')}
             id="history-refresh-btn"
           >
             <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />

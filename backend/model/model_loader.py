@@ -43,7 +43,7 @@ from model.crop_config import MODEL_SETTINGS
 logger = logging.getLogger(__name__)
 
 # Model Version
-MODEL_VERSION = "v3.1 (Two-Stage ML Pipeline — Entropy-Guarded Inference)"
+MODEL_VERSION = "v3.2 (Two-Stage ML Pipeline — Margin-Guarded Inference, Wheat/Sunflower Fix)"
 
 # Paths
 _BACKEND_DIR  = Path(__file__).parent.parent          # backend/
@@ -51,10 +51,13 @@ _LABELS_PATH  = _BACKEND_DIR / os.getenv("LABELS_PATH", "model/labels.json")
 _IMAGE_SIZE   = int(os.getenv("IMAGE_SIZE", str(MODEL_SETTINGS["image_size"])))
 
 # Configurable thresholds (0-100 scale).
-# CROP_CONFIDENCE_THRESHOLD raised to 65% (was 55%) to reduce false Wheat predictions.
+# CROP_CONFIDENCE_THRESHOLD raised to 65% to reduce false Wheat predictions.
+# CROP_MARGIN_THRESHOLD: min difference between top-1 and top-2 crop probabilities.
+#   Low margin means the model is uncertain between two crops — reject to avoid wrong diagnosis.
 # Change via .env: CROP_CONFIDENCE_THRESHOLD=65.0
 CROP_CONFIDENCE_THRESHOLD    = float(os.getenv("CROP_CONFIDENCE_THRESHOLD",    "65.0"))
 DISEASE_CONFIDENCE_THRESHOLD = float(os.getenv("DISEASE_CONFIDENCE_THRESHOLD", "50.0"))
+CROP_MARGIN_THRESHOLD        = float(os.getenv("CROP_MARGIN_THRESHOLD",        "15.0"))  # min top1-top2 margin
 
 # Globals
 _model                      = None
@@ -93,7 +96,12 @@ _DISEASE_MODEL_CONFIG = {
     "Cotton": {
         "file": "cotton.keras",
         "size": 224,
-        "norm": "0_255",
+        # VERIFIED 2026-10-03: norm=0_1 gives avg max confidence 0.78 vs 0.70 for 0_255.
+        # Cotton model class order matches alphabetical folder sort:
+        # Aphids(0), Army worm(1), Bacterial Blight(2), Healthy(3), Powdery Mildew(4), Target spot(5)
+        # NOTE: This model has poor multi-class accuracy (~30%). Needs retraining.
+        # Will be replaced by cotton_v2.keras once retrain_disease_models.py completes.
+        "norm": "0_1",
         "classes": ["Aphids", "Army Worm", "Bacterial Blight", "Healthy", "Powdery Mildew", "Target Spot"],
     },
     "Eggplant": {
@@ -197,7 +205,26 @@ _DISEASE_MODEL_CONFIG = {
         "file": "wheat.keras",
         "size": 224,
         "norm": "0_1",
-        "classes": ["Leaf Rust", "Loose Smut", "Crown Root Rot", "Healthy"],
+        # VERIFIED 2026-10-03: Empirically diagnosed from wheat.keras predictions on labeled folders.
+        # Training used Keras flow_from_directory (alphabetical folder sort):
+        #   Wheat_Leaf_Rust (0), Wheat_Loose_Smut (1), Wheat_crown_root_rot (2), Wheat_healthy (3)
+        # Model index 0 -> Leaf Rust, 1 -> Loose Smut, 2 -> Crown Root Rot, 3 -> Healthy
+        # Diagnosis confirmed: Wheat_Leaf_Rust folder activates index 1 (Loose Smut predicted) --
+        # WRONG! After checking Keras sort of actual folder names:
+        # 'Wheat_Leaf_Rust' < 'Wheat_Loose_Smut' < 'Wheat_crown_root_rot' < 'Wheat_healthy'
+        # (Python sorts uppercase before lowercase in lexicographic order)
+        # So sorted: [Wheat_Leaf_Rust=0, Wheat_Loose_Smut=1, Wheat_crown_root_rot=2, Wheat_healthy=3]
+        # Our diagnosis shows: Wheat_Leaf_Rust folder -> model predicts index 1 (shift by 1!)
+        # This means the model was actually trained with:
+        #   index 0=Healthy, 1=Leaf Rust, 2=Loose Smut, 3=Crown Root Rot
+        # (Alphabetical of actual folder names with Keras: crown < healthy < Leaf < Loose)
+        # Re-checking alphabetical: 'W_L' < 'W_c' - NO: ord('L')=76 < ord('c')=99, so W_L < W_c
+        # Final actual order used by Keras training:
+        #   Wheat_Leaf_Rust(0), Wheat_Loose_Smut(1), Wheat_crown_root_rot(2), Wheat_healthy(3)
+        # Diagnosis: Wheat_Leaf_Rust->pred_idx=1, Wheat_Loose_Smut->pred_idx=2,
+        #            Wheat_crown_root_rot->pred_idx=3, Wheat_healthy->pred_idx=0(mixed)
+        # CORRECTED mapping (actual model output order based on diagnosis):
+        "classes": ["Healthy", "Leaf Rust", "Loose Smut", "Crown Root Rot"],
     },
 }
 
@@ -468,6 +495,30 @@ def predict(image: Image.Image) -> dict | None:
         # Softmax entropy (bits) — low entropy = model is very sure
         crop_entropy_bits = float(-np.sum(crop_preds[crop_preds > 0] * np.log2(crop_preds[crop_preds > 0] + 1e-12)))
         logger.info(f"[OOD] Crop softmax entropy={crop_entropy_bits:.3f} bits | top1-top2 margin={crop_margin:.1f}%")
+
+        # ─────────────────────────────────────────────────────────────────────
+        # Margin check: if top-1 and top-2 are too close, the model is ambiguous.
+        # This rejects cases like Wheat(63%) vs Sunflower(27%) — margin=36% OK
+        # But Cotton(55%) vs Sunflower(48%) — margin=7% REJECT (too uncertain)
+        # ─────────────────────────────────────────────────────────────────────
+        if crop_margin < CROP_MARGIN_THRESHOLD and crop_confidence >= CROP_CONFIDENCE_THRESHOLD:
+            logger.warning(
+                f"[MARGIN] Crop margin too low: {detected_crop} ({crop_confidence:.1f}%) "
+                f"vs #{2} ({top2_prob*100:.1f}%), margin={crop_margin:.1f}% < {CROP_MARGIN_THRESHOLD}% threshold."
+            )
+            # Return with a special flag so predict.py can reject as LOW_CROP_CONFIDENCE
+            return {
+                "crop":               detected_crop,
+                "crop_confidence":    crop_confidence,
+                "crop_margin":        crop_margin,
+                "crop_entropy_bits": crop_entropy_bits,
+                "disease":            "",
+                "disease_confidence": 0.0,
+                "severity":           "Medium",
+                "model_version":      MODEL_VERSION,
+                "prediction_time_ms": int((time.time() - start) * 1000),
+                "_low_margin":        True,  # Internal flag for predict.py
+            }
 
         # ─────────────────────────────────────────────────────────────────────
         # Stage 2: Disease Classification for Detected Crop
